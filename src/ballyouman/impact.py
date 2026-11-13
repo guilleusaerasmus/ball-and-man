@@ -160,3 +160,40 @@ def run_secondary(data_dir: Path | None = None, runs: pd.DataFrame | None = None
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(out, fh, indent=2, default=str)
     return out
+
+
+def run_s4(data_dir: Path | None = None, method: str = "zonal", phi: float = 60.0,
+           out_path: Path | None = None) -> dict:
+    """A1 / S4 (exploratory): pose-measured 'unseen' vs seen at pass time, pose matches only.
+
+    Logistic regression of ``received`` on unseen + logit(xpass_completion), with standard errors
+    clustered by possession (two matches are too few for match-level clustering).
+    """
+    from .data import POSE_MATCH_IDS
+    from .models import pose_pair_table
+
+    parts = [pose_pair_table(m, data_dir, method=method) for m in POSE_MATCH_IDS]
+    t = pd.concat(parts, ignore_index=True)
+    t = t[(t.instant == "pass") & t.is_threat & (t.targeted == True) & t.head_yaw.notna()].copy()  # noqa: E712
+    t["unseen"] = (t.head_runner_angle > phi).astype(int)
+    x = t.xpass_completion.astype(float).clip(1e-3, 1 - 1e-3)
+    t["logit_xpass"] = np.log(x / (1 - x))
+    t["received"] = t.received.astype(float)
+    t = t.dropna(subset=["received", "logit_xpass"])
+    res = smf.glm("received ~ unseen + logit_xpass", data=t, family=sm.families.Binomial()).fit(
+        cov_type="cluster", cov_kwds={"groups": t.associated_player_possession_event_id.astype("category").cat.codes})
+    b, se = float(res.params["unseen"]), float(res.bse["unseen"])
+    out = {"method": method, "phi": phi, "n": int(len(t)), "n_unseen": int(t.unseen.sum()),
+           "received_rate": t.groupby("unseen").received.mean().round(3).to_dict(),
+           "xpass_mean": t.groupby("unseen").xpass_completion.mean().round(3).to_dict(),
+           "received_minus_xpass": (t.received - t.xpass_completion).groupby(t.unseen).mean().round(3).to_dict(),
+           "or_unseen": round(float(np.exp(b)), 3),
+           "ci95": [round(float(np.exp(b - 1.96 * se)), 3), round(float(np.exp(b + 1.96 * se)), 3)],
+           "p": float(res.pvalues["unseen"]),
+           "by_zone_unseen_rate": t.assign(z=zone(t.sva.to_numpy(), V_STAR_PASS)).groupby("z").unseen.mean()
+           .round(3).to_dict()}
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=2, default=str)
+    return out

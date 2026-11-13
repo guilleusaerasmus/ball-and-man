@@ -1,0 +1,29 @@
+{
+  "method": "zonal",
+  "phi": 90.0,
+  "n": 140,
+  "n_unseen": 60,
+  "received_rate": {
+    "0": 0.75,
+    "1": 0.65
+  },
+  "xpass_mean": {
+    "0": 0.704,
+    "1": 0.571
+  },
+  "received_minus_xpass": {
+    "0": 0.046,
+    "1": 0.079
+  },
+  "or_unseen": 1.344,
+  "ci95": [
+    0.546,
+    3.31
+  ],
+  "p": 0.5197924354556955,
+  "by_zone_unseen_rate": {
+    "amber": 0.286,
+    "green": 0.018,
+    "red": 0.895
+  }
+}

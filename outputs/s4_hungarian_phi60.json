@@ -1,0 +1,29 @@
+{
+  "method": "hungarian",
+  "phi": 60.0,
+  "n": 141,
+  "n_unseen": 76,
+  "received_rate": {
+    "0": 0.769,
+    "1": 0.658
+  },
+  "xpass_mean": {
+    "0": 0.715,
+    "1": 0.582
+  },
+  "received_minus_xpass": {
+    "0": 0.054,
+    "1": 0.076
+  },
+  "or_unseen": 1.242,
+  "ci95": [
+    0.481,
+    3.205
+  ],
+  "p": 0.6545266022300985,
+  "by_zone_unseen_rate": {
+    "amber": 0.556,
+    "green": 0.155,
+    "red": 0.929
+  }
+}
