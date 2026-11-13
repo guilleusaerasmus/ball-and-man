@@ -1,0 +1,116 @@
+"""H3/H4: is defender split vision at pass time associated with completion above expected?
+
+Pre-registered in docs/PREREGISTRATION.md. Population: targeted threat runs, responsible defender
+(Hungarian) within 15 m, measured at the ``pass`` instant. Outcome: ``received``. Offsetting
+SkillCorner's own expected completion (``xpass_completion``) enters as a covariate on the logit scale.
+"""
+
+from __future__ import annotations
+
+import json
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+
+from .data import MATCH_IDS
+from .runs import build_run_table
+from .zones import RED, correction_distance, zone
+
+V_STAR_PASS = 68.0  # frozen after H1 (outputs/h1.json)
+FORMULA = ("received ~ C(zone, Treatment('green')) + logit_xpass + C(event_subtype) + dist_runner_goal"
+           " + dist_def_runner + C(pressure) + C(phase)")
+
+
+def h3_table(data_dir: Path | None = None, method: str = "hungarian",
+             runs: pd.DataFrame | None = None) -> pd.DataFrame:
+    if runs is None:
+        runs = pd.concat([build_run_table(m, data_dir) for m in MATCH_IDS], ignore_index=True)
+    t = runs[(runs.method == method) & (runs.instant == "pass") & runs.is_threat & (runs.targeted == True)
+             & runs.paired_within_max].copy()
+    t["zone"] = zone(t.sva.to_numpy(), V_STAR_PASS)
+    x = t.xpass_completion.astype(float).clip(1e-3, 1 - 1e-3)
+    t["logit_xpass"] = np.log(x / (1 - x))
+    t["pressure"] = t.pp_pressure_start.fillna("missing")
+    t["phase"] = t.team_out_of_possession_phase_type.fillna("missing")
+    t["received"] = t.received.astype(float)
+    return t.dropna(subset=["received", "logit_xpass", "dist_runner_goal", "dist_def_runner"])
+
+
+def _fit_gee(t: pd.DataFrame):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return smf.gee(FORMULA, groups="match_id", data=t, family=sm.families.Binomial(),
+                       cov_struct=sm.cov_struct.Exchangeable()).fit()
+
+
+def _marginal_rd(res, t: pd.DataFrame) -> float:
+    """Average predicted P(received) if every pair were red minus if every pair were green."""
+    red, green = t.copy(), t.copy()
+    red["zone"], green["zone"] = "red", "green"
+    return float(res.predict(red).mean() - res.predict(green).mean())
+
+
+def run_h3(data_dir: Path | None = None, n_boot: int = 2000, seed: int = 11,
+           runs: pd.DataFrame | None = None, out_path: Path | None = None) -> dict:
+    t = h3_table(data_dir, runs=runs)
+    res = _fit_gee(t)
+    term = "C(zone, Treatment('green'))[T.red]"
+    beta, se = float(res.params[term]), float(res.bse[term])
+    out = {
+        "n": len(t), "n_matches": int(t.match_id.nunique()),
+        "zone_counts": t.zone.value_counts().to_dict(),
+        "received_rate_by_zone": t.groupby("zone").received.mean().round(3).to_dict(),
+        "xpass_mean_by_zone": t.groupby("zone").xpass_completion.mean().round(3).to_dict(),
+        "or_red_vs_green": round(float(np.exp(beta)), 3),
+        "ci95_gee": [round(float(np.exp(beta - 1.96 * se)), 3), round(float(np.exp(beta + 1.96 * se)), 3)],
+        "p_gee": float(res.pvalues[term]),
+        "or_amber_vs_green": round(float(np.exp(res.params["C(zone, Treatment('green'))[T.amber]"])), 3),
+        "risk_difference_red_vs_green": round(_marginal_rd(res, t), 4),
+        "mde_or_80pct_power": round(float(np.exp(2.8 * se)), 3),
+    }
+    rng = np.random.default_rng(seed)
+    ids = t.match_id.unique()
+    ors, rds = [], []
+    failures = 0
+    for _ in range(n_boot):
+        pick = rng.choice(ids, size=ids.size, replace=True)
+        bt = pd.concat([t[t.match_id == m].assign(match_id=f"{m}_{k}") for k, m in enumerate(pick)])
+        try:
+            r = _fit_gee(bt)
+            ors.append(float(np.exp(r.params[term])))
+            rds.append(_marginal_rd(r, bt))
+        except (ValueError, np.linalg.LinAlgError):  # degenerate resample (e.g. a missing category)
+            failures += 1
+    ors_a, rds_a = np.asarray(ors), np.asarray(rds)
+    finite = np.isfinite(ors_a) & np.isfinite(rds_a) & (ors_a > 0)
+    failures += int((~finite).sum())
+    ors, rds = ors_a[finite], rds_a[finite]
+    out["bootstrap"] = {"replicates_ok": len(ors), "replicates_failed": failures, "replicates_requested": n_boot,
+                        "or_ci95": [round(float(np.percentile(ors, 2.5)), 3), round(float(np.percentile(ors, 97.5)), 3)],
+                        "rd_ci95": [round(float(np.percentile(rds, 2.5)), 4), round(float(np.percentile(rds, 97.5)), 4)]}
+    # H4 (exploratory)
+    h4 = {}
+    for sub in ("behind", "cross_receiver", "run_ahead_of_the_ball"):
+        s = t[t.event_subtype == sub]
+        h4[sub] = {"n": len(s), "received_by_zone": s.groupby("zone").received.mean().round(3).to_dict(),
+                   "xpass_by_zone": s.groupby("zone").xpass_completion.mean().round(3).to_dict()}
+    red = t[t.zone == RED].copy()
+    red["correction_m"] = [correction_distance(r.def_x, r.def_y, r.ball_x, r.ball_y, r.runner_x, r.runner_y,
+                                               r.goal_x)[0] for r in red.itertuples()]
+    red["kind"] = np.where(red.correction_m <= 2.0, "avoidable_le2m", "dilemma_or_far")
+    h4["red_avoidable_vs_dilemma"] = {
+        k: {"n": len(g), "received": round(float(g.received.mean()), 3),
+            "xpass": round(float(g.xpass_completion.mean()), 3),
+            "received_minus_xpass": round(float((g.received - g.xpass_completion).mean()), 3)}
+        for k, g in red.groupby("kind")}
+    out["h4_exploratory"] = h4
+    out["residual_received_minus_xpass_by_zone"] = (t.received - t.xpass_completion).groupby(t.zone).mean().round(3).to_dict()
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=2, default=str)
+    return out

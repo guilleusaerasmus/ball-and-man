@@ -17,14 +17,15 @@ import pandas as pd
 from .geometry import angle_between_deg, bearing_deg, split_vision_angle
 from .io import THREAT_SUBTYPES, defended_goal_x, load_events, load_match_meta, load_tracking_frames
 from .pairing import hungarian_pairs, nearest_defender, nearest_goal_side_defender
+from .responsibility import collectively_unwatched, zonal_responsible
 
 VELOCITY_LAG = 2  # tracking frames (0.2 s) used for finite-difference velocity
 MAX_PAIR_DISTANCE_M = 15.0
-PAIRING_METHODS = ("hungarian", "nearest", "nearest_goal_side")
+PAIRING_METHODS = ("hungarian", "nearest", "nearest_goal_side", "zonal")
 
 RUN_COLUMNS = ["event_id", "player_id", "team_id", "event_subtype", "frame_start", "frame_end", "period",
                "attacking_side", "targeted", "received", "received_in_space", "dangerous", "xthreat",
-               "lead_to_shot", "lead_to_goal", "speed_avg", "n_simultaneous_runs", "third_start",
+               "lead_to_shot", "lead_to_goal", "xpass_completion", "speed_avg", "n_simultaneous_runs", "third_start",
                "channel_start", "team_out_of_possession_phase_type", "associated_player_possession_event_id"]
 POSSESSION_COLUMNS = {"frame_end": "pp_frame_end", "possession_epv_for_start": "pp_epv_start",
                       "overall_pressure_start": "pp_pressure_start", "player_id": "pp_carrier_id"}
@@ -82,6 +83,12 @@ def build_run_table(match_id: int, data_dir: Path | None = None,
                 pairs["nearest"] = nearest_defender(rx, ry, d_ids, dx, dy)
             if "nearest_goal_side" in methods:
                 pairs["nearest_goal_side"] = nearest_goal_side_defender(rx, ry, d_ids, dx, dy, goal_x)
+            zonal_rule = "none"
+            if "zonal" in methods:
+                man_pick = pairs.get("hungarian") if "hungarian" in pairs else hungarian_pairs(
+                    fr.player_id[amask], fr.x[amask], fr.y[amask], d_ids, dx, dy, goal_x).get(rid)
+                pairs["zonal"], zonal_rule = zonal_responsible(rx, ry, d_ids, dx, dy, goal_x, man_pick)
+            unwatched, n_cand = collectively_unwatched(rx, ry, bx, by, dx, dy, goal_x)
             for method, did in pairs.items():
                 if did is None:
                     continue
@@ -116,6 +123,8 @@ def build_run_table(match_id: int, data_dir: Path | None = None,
                     "runner_detected": bool(fr.is_detected[int(np.flatnonzero(fr.player_id == rid)[0])]),
                     "ball_detected": ball_det,
                     "paired_within_max": float(np.hypot(px - rx, py - ry)) <= MAX_PAIR_DISTANCE_M,
+                    "zonal_rule": zonal_rule if method == "zonal" else None,
+                    "team_unwatched": unwatched, "n_candidate_defenders": n_cand,
                 })
     df = pd.DataFrame(out)
     df.insert(0, "match_id", match_id)

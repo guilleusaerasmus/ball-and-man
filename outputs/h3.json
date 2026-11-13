@@ -1,0 +1,100 @@
+{
+  "n": 1673,
+  "n_matches": 20,
+  "zone_counts": {
+    "green": 775,
+    "red": 662,
+    "amber": 236
+  },
+  "received_rate_by_zone": {
+    "amber": 0.64,
+    "green": 0.712,
+    "red": 0.589
+  },
+  "xpass_mean_by_zone": {
+    "amber": 0.659,
+    "green": 0.669,
+    "red": 0.554
+  },
+  "or_red_vs_green": 0.846,
+  "ci95_gee": [
+    0.688,
+    1.04
+  ],
+  "p_gee": 0.11272837811179831,
+  "or_amber_vs_green": 0.649,
+  "risk_difference_red_vs_green": -0.0282,
+  "mde_or_80pct_power": 1.344,
+  "bootstrap": {
+    "replicates_ok": 2000,
+    "replicates_requested": 2000,
+    "or_ci95": [
+      NaN,
+      NaN
+    ],
+    "rd_ci95": [
+      NaN,
+      NaN
+    ]
+  },
+  "h4_exploratory": {
+    "behind": {
+      "n": 333,
+      "received_by_zone": {
+        "amber": 0.431,
+        "green": 0.589,
+        "red": 0.49
+      },
+      "xpass_by_zone": {
+        "amber": 0.53,
+        "green": 0.517,
+        "red": 0.501
+      }
+    },
+    "cross_receiver": {
+      "n": 295,
+      "received_by_zone": {
+        "amber": 0.4,
+        "green": 0.452,
+        "red": 0.379
+      },
+      "xpass_by_zone": {
+        "amber": 0.354,
+        "green": 0.341,
+        "red": 0.357
+      }
+    },
+    "run_ahead_of_the_ball": {
+      "n": 792,
+      "received_by_zone": {
+        "amber": 0.759,
+        "green": 0.737,
+        "red": 0.763
+      },
+      "xpass_by_zone": {
+        "amber": 0.778,
+        "green": 0.712,
+        "red": 0.697
+      }
+    },
+    "red_avoidable_vs_dilemma": {
+      "avoidable_le2m": {
+        "n": 247,
+        "received": 0.567,
+        "xpass": 0.52,
+        "received_minus_xpass": 0.047
+      },
+      "dilemma_or_far": {
+        "n": 415,
+        "received": 0.602,
+        "xpass": 0.574,
+        "received_minus_xpass": 0.028
+      }
+    }
+  },
+  "residual_received_minus_xpass_by_zone": {
+    "amber": -0.019,
+    "green": 0.044,
+    "red": 0.035
+  }
+}

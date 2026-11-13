@@ -58,3 +58,32 @@ No model with covariates, no test, and nothing on H3 or H4 had been estimated.
 - Pairs beyond 15 m, reported separately.
 - Goalkeepers are never defenders.
 - Missing `xpass_completion` or pressure: complete cases, with the count reported.
+
+---
+
+## Amendment A1: registered 2026-11-13, after the primary H3 result was seen
+
+**Status of H3 (primary, as pre-registered):** null.
+- OR(red vs green) = 0.85, GEE 95 % CI 0.69–1.04, n = 1,673 targeted threat runs, 20 matches.
+- Minimum detectable OR at 80 % power: 1.34.
+- It is reported as the primary result regardless of what follows.
+
+**Why amend.** A tactical review raised a problem with the pairing: in a zonal back four, the responsible defender is often *not* the one a global marking assignment picks. A visual audit of 6 random disagreement scenes found the lane rule tactically right in 5 and ambiguous in 1. All analyses below are therefore **secondary**: they were registered after the primary result was known, and they will be reported whatever they show.
+
+**New definitions (code: `responsibility.py` and `zones.py`).**
+- *Zonal responsibility.*
+  - If the runner attacks the last line (level with or beyond the deepest outfield line, ±2 m), the responsible defender is the back-line defender whose lateral lane contains him. Lanes are the midpoints between neighbouring back-line defenders; the back line is every defender within 6 m of the deepest one.
+  - Otherwise, the responsible defender is the man-oriented Hungarian pick.
+  - The lane rule covers 41 % of threat runs at pass time.
+- *Collectively unwatched*: no defender who could intervene can see both ball and runner. A defender could intervene if he is within 12 m of the runner and not beaten, i.e. not more than 2 m behind him in depth. "Cannot see both" means SVA > 90 for every such defender.
+- *Correction categories* for red-zone defenders.
+  - The correction point must also stay with the play: no more than 1 m further from the ball.
+  - **body_shape**: ≤ 1 m.
+  - **readjust**: 1–3 m, with at least 1 s between run start and pass.
+  - **dilemma**: everything else, including no admissible spot within 5 m.
+
+**Secondary analyses (same population and GEE model as H3, outcome `received`, adjusted for `logit(xpass_completion)`).**
+- **S1**: H3 with zonal responsibility (red vs green).
+- **S2**: collectively unwatched vs watched.
+- **S3** (descriptive): shares of body_shape / readjust / dilemma among red-zone defenders, by subtype.
+- **S4** (exploratory, pose matches only): pose-measured *unseen* vs seen. This uses information SkillCorner's xPass model does not have.

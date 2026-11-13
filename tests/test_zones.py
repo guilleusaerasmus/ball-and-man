@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from ballyouman.zones import AMBER, GREEN, RED, correction_distance, zone
+from ballyouman.zones import AMBER, GREEN, RED, correction_category, correction_distance, zone
 
 
 def test_zone_labels():
@@ -34,3 +34,10 @@ def test_dilemma_returns_nan():
     # runner already between defender and goal, far from any admissible spot within 1 m
     d, _, _ = correction_distance(0, 0, -5, 0, 20, 0, goal_x=52.5, max_radius=1.0)
     assert math.isnan(d)
+
+
+def test_correction_categories():
+    assert correction_category(0.6, 0.5) == "body_shape"
+    assert correction_category(2.0, 2.0) == "readjust"
+    assert correction_category(2.0, 0.4) == "dilemma"  # no time to readjust
+    assert correction_category(float("nan"), 3.0) == "dilemma"
