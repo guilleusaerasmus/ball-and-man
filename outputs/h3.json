@@ -26,15 +26,16 @@
   "risk_difference_red_vs_green": -0.0282,
   "mde_or_80pct_power": 1.344,
   "bootstrap": {
-    "replicates_ok": 2000,
+    "replicates_ok": 1930,
+    "replicates_failed": 70,
     "replicates_requested": 2000,
     "or_ci95": [
-      NaN,
-      NaN
+      0.683,
+      1.066
     ],
     "rd_ci95": [
-      NaN,
-      NaN
+      -0.0647,
+      0.0102
     ]
   },
   "h4_exploratory": {
@@ -79,16 +80,16 @@
     },
     "red_avoidable_vs_dilemma": {
       "avoidable_le2m": {
-        "n": 247,
-        "received": 0.567,
-        "xpass": 0.52,
-        "received_minus_xpass": 0.047
+        "n": 117,
+        "received": 0.564,
+        "xpass": 0.509,
+        "received_minus_xpass": 0.055
       },
       "dilemma_or_far": {
-        "n": 415,
-        "received": 0.602,
-        "xpass": 0.574,
-        "received_minus_xpass": 0.028
+        "n": 545,
+        "received": 0.594,
+        "xpass": 0.564,
+        "received_minus_xpass": 0.031
       }
     }
   },
