@@ -128,7 +128,7 @@ def run_secondary(data_dir: Path | None = None, runs: pd.DataFrame | None = None
     z = h3_table(data_dir, method="zonal", runs=runs)
     r1 = _fit_gee(z)
     b, se = float(r1.params[term]), float(r1.bse[term])
-    out["S1_zonal"] = {"n": int(len(z)), "zone_counts": z.zone.value_counts().to_dict(),
+    out["S1_zonal"] = {"n": len(z), "zone_counts": z.zone.value_counts().to_dict(),
                        "or_red_vs_green": round(float(np.exp(b)), 3),
                        "ci95": [round(float(np.exp(b - 1.96 * se)), 3), round(float(np.exp(b + 1.96 * se)), 3)],
                        "p": float(r1.pvalues[term])}
@@ -139,7 +139,7 @@ def run_secondary(data_dir: Path | None = None, runs: pd.DataFrame | None = None
         r2 = smf.gee(FORMULA.replace("C(zone, Treatment('green'))", "unwatched"), groups="match_id", data=t,
                      family=sm.families.Binomial(), cov_struct=sm.cov_struct.Exchangeable()).fit()
     b, se = float(r2.params["unwatched"]), float(r2.bse["unwatched"])
-    out["S2_team_unwatched"] = {"n": int(len(t)), "share_unwatched": round(float(t.unwatched.mean()), 3),
+    out["S2_team_unwatched"] = {"n": len(t), "share_unwatched": round(float(t.unwatched.mean()), 3),
                                 "received_minus_xpass": (t.received - t.xpass_completion).groupby(t.unwatched)
                                 .mean().round(3).to_dict(),
                                 "or_unwatched": round(float(np.exp(b)), 3),
@@ -151,7 +151,7 @@ def run_secondary(data_dir: Path | None = None, runs: pd.DataFrame | None = None
     red["category"] = [correction_category(correction_distance(r.def_x, r.def_y, r.ball_x, r.ball_y, r.runner_x,
                                                                r.runner_y, r.goal_x)[0], t_av)
                        for r, t_av in zip(red.itertuples(), dt)]
-    out["S3_categories"] = {"n_red": int(len(red)),
+    out["S3_categories"] = {"n_red": len(red),
                             "overall": red.category.value_counts(normalize=True).round(3).to_dict(),
                             "by_subtype": red.groupby("event_subtype").category.value_counts(normalize=True)
                             .round(2).unstack(fill_value=0).to_dict(orient="index")}
@@ -174,7 +174,7 @@ def run_s4(data_dir: Path | None = None, method: str = "zonal", phi: float = 60.
 
     parts = [pose_pair_table(m, data_dir, method=method) for m in POSE_MATCH_IDS]
     t = pd.concat(parts, ignore_index=True)
-    t = t[(t.instant == "pass") & t.is_threat & (t.targeted == True) & t.head_yaw.notna()].copy()  # noqa: E712
+    t = t[(t.instant == "pass") & t.is_threat & (t.targeted == True) & t.head_yaw.notna()].copy()
     t["unseen"] = (t.head_runner_angle > phi).astype(int)
     x = t.xpass_completion.astype(float).clip(1e-3, 1 - 1e-3)
     t["logit_xpass"] = np.log(x / (1 - x))
@@ -183,7 +183,7 @@ def run_s4(data_dir: Path | None = None, method: str = "zonal", phi: float = 60.
     res = smf.glm("received ~ unseen + logit_xpass", data=t, family=sm.families.Binomial()).fit(
         cov_type="cluster", cov_kwds={"groups": t.associated_player_possession_event_id.astype("category").cat.codes})
     b, se = float(res.params["unseen"]), float(res.bse["unseen"])
-    out = {"method": method, "phi": phi, "n": int(len(t)), "n_unseen": int(t.unseen.sum()),
+    out = {"method": method, "phi": phi, "n": len(t), "n_unseen": int(t.unseen.sum()),
            "received_rate": t.groupby("unseen").received.mean().round(3).to_dict(),
            "xpass_mean": t.groupby("unseen").xpass_completion.mean().round(3).to_dict(),
            "received_minus_xpass": (t.received - t.xpass_completion).groupby(t.unseen).mean().round(3).to_dict(),
