@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ballyouman"
+version = "0.1.0.dev0"
+description = "Ball-You-Man: can the defender see both the ball and his man? Split-vision geometry from tracking data, calibrated with body pose."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE.md"]
+authors = [{ name = "Guillermo Herrero Sanz" }]
+keywords = ["football", "soccer", "tracking-data", "body-pose", "defending", "skillcorner"]
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "pyarrow>=14",
+  "scipy>=1.11",
+  "statsmodels>=0.14",
+]
+
+[project.optional-dependencies]
+viz = ["matplotlib>=3.8", "mplsoccer>=1.2"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+ballyouman = "ballyouman.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

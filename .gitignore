@@ -1,0 +1,18 @@
+# data never goes in the repo (competition rule)
+data/
+*.jsonl
+*.jsonl.zip
+*.parquet
+outputs/cache/
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+# local editor config
+pyrightconfig.json
