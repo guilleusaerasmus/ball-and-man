@@ -114,3 +114,49 @@ def run_h3(data_dir: Path | None = None, n_boot: int = 2000, seed: int = 11,
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(out, fh, indent=2, default=str)
     return out
+
+
+def run_secondary(data_dir: Path | None = None, runs: pd.DataFrame | None = None,
+                  out_path: Path | None = None) -> dict:
+    """Amendment A1 secondary analyses S1-S3 (GEE point estimates and 95% CIs; no bootstrap)."""
+    from .zones import correction_category
+
+    if runs is None:
+        runs = pd.concat([build_run_table(m, data_dir) for m in MATCH_IDS], ignore_index=True)
+    out: dict = {}
+    term = "C(zone, Treatment('green'))[T.red]"
+    z = h3_table(data_dir, method="zonal", runs=runs)
+    r1 = _fit_gee(z)
+    b, se = float(r1.params[term]), float(r1.bse[term])
+    out["S1_zonal"] = {"n": int(len(z)), "zone_counts": z.zone.value_counts().to_dict(),
+                       "or_red_vs_green": round(float(np.exp(b)), 3),
+                       "ci95": [round(float(np.exp(b - 1.96 * se)), 3), round(float(np.exp(b + 1.96 * se)), 3)],
+                       "p": float(r1.pvalues[term])}
+    t = h3_table(data_dir, method="hungarian", runs=runs)
+    t["unwatched"] = t.team_unwatched.astype(int)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        r2 = smf.gee(FORMULA.replace("C(zone, Treatment('green'))", "unwatched"), groups="match_id", data=t,
+                     family=sm.families.Binomial(), cov_struct=sm.cov_struct.Exchangeable()).fit()
+    b, se = float(r2.params["unwatched"]), float(r2.bse["unwatched"])
+    out["S2_team_unwatched"] = {"n": int(len(t)), "share_unwatched": round(float(t.unwatched.mean()), 3),
+                                "received_minus_xpass": (t.received - t.xpass_completion).groupby(t.unwatched)
+                                .mean().round(3).to_dict(),
+                                "or_unwatched": round(float(np.exp(b)), 3),
+                                "ci95": [round(float(np.exp(b - 1.96 * se)), 3), round(float(np.exp(b + 1.96 * se)), 3)],
+                                "p": float(r2.pvalues["unwatched"])}
+    red = runs[(runs.method == "zonal") & (runs.instant == "pass") & runs.is_threat & runs.paired_within_max
+               & (runs.sva > 90)].copy()
+    dt = (red.pp_frame_end - red.frame_start) / 10.0
+    red["category"] = [correction_category(correction_distance(r.def_x, r.def_y, r.ball_x, r.ball_y, r.runner_x,
+                                                               r.runner_y, r.goal_x)[0], t_av)
+                       for r, t_av in zip(red.itertuples(), dt)]
+    out["S3_categories"] = {"n_red": int(len(red)),
+                            "overall": red.category.value_counts(normalize=True).round(3).to_dict(),
+                            "by_subtype": red.groupby("event_subtype").category.value_counts(normalize=True)
+                            .round(2).unstack(fill_value=0).to_dict(orient="index")}
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=2, default=str)
+    return out

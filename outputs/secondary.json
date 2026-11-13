@@ -1,0 +1,70 @@
+{
+  "S1_zonal": {
+    "n": 1672,
+    "zone_counts": {
+      "green": 787,
+      "red": 642,
+      "amber": 243
+    },
+    "or_red_vs_green": 1.112,
+    "ci95": [
+      0.87,
+      1.422
+    ],
+    "p": 0.3974118068155492
+  },
+  "S2_team_unwatched": {
+    "n": 1673,
+    "share_unwatched": 0.22,
+    "received_minus_xpass": {
+      "0": 0.023,
+      "1": 0.061
+    },
+    "or_unwatched": 1.219,
+    "ci95": [
+      0.874,
+      1.7
+    ],
+    "p": 0.24360926407248917
+  },
+  "S3_categories": {
+    "n_red": 1995,
+    "overall": {
+      "dilemma": 0.804,
+      "body_shape": 0.169,
+      "readjust": 0.027
+    },
+    "by_subtype": {
+      "behind": {
+        "body_shape": 0.17,
+        "dilemma": 0.79,
+        "readjust": 0.04
+      },
+      "cross_receiver": {
+        "body_shape": 0.19,
+        "dilemma": 0.78,
+        "readjust": 0.03
+      },
+      "overlap": {
+        "body_shape": 0.13,
+        "dilemma": 0.85,
+        "readjust": 0.02
+      },
+      "pulling_half_space": {
+        "body_shape": 0.19,
+        "dilemma": 0.75,
+        "readjust": 0.06
+      },
+      "run_ahead_of_the_ball": {
+        "body_shape": 0.16,
+        "dilemma": 0.83,
+        "readjust": 0.02
+      },
+      "underlap": {
+        "body_shape": 0.21,
+        "dilemma": 0.74,
+        "readjust": 0.05
+      }
+    }
+  }
+}

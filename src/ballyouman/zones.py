@@ -9,7 +9,7 @@ Correction distance: the smallest displacement that takes the defender to a poin
 (1) is out of the zone (SVA(P) <= target angle),
 (2) is goal-side of the runner (closer to the defended goal centre than the runner), and
 (3) keeps marking (|P - runner| <= max(|D - runner|, min_mark)), and
-(4) stays with the play (no more than ``max_ball_drift`` metres further from the ball than now).
+(4) stays with the play (its lateral distance to the ball grows by at most ``max_ball_drift`` m).
 Found by a vectorised grid search within ``max_radius``. NaN means no such point exists nearby:
 a forced dilemma rather than an avoidable positioning error.
 """
@@ -65,8 +65,9 @@ def correction_distance(dx: float, dy: float, bx: float, by: float, rx: float, r
     goal_side = np.hypot(goal_x - px, py) < runner_goal
     mark_limit = max(float(np.hypot(dx - rx, dy - ry)), min_mark)
     marking = np.hypot(px - rx, py - ry) <= mark_limit + 1e-9
-    # (4) stay with the play: never move more than ``max_ball_drift`` metres further from the ball
-    with_play = np.hypot(px - bx, py - by) <= float(np.hypot(dx - bx, dy - by)) + max_ball_drift
+    # (4) stay with the play: dropping towards goal is allowed, but the lateral (y) distance to the ball
+    #     may not grow by more than ``max_ball_drift`` metres (no drifting to the far side)
+    with_play = np.abs(py - by) <= abs(dy - by) + max_ball_drift
     ok = (sva <= target_angle) & goal_side & marking & with_play
     if not ok.any():
         return float("nan"), float("nan"), float("nan")

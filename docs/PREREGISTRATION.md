@@ -77,7 +77,8 @@ No model with covariates, no test, and nothing on H3 or H4 had been estimated.
   - The lane rule covers 41 % of threat runs at pass time.
 - *Collectively unwatched*: no defender who could intervene can see both ball and runner. A defender could intervene if he is within 12 m of the runner and not beaten, i.e. not more than 2 m behind him in depth. "Cannot see both" means SVA > 90 for every such defender.
 - *Correction categories* for red-zone defenders.
-  - The correction point must also stay with the play: no more than 1 m further from the ball.
+  - The correction point must also stay with the play: its **lateral** distance to the ball may not grow by more than 1 m.
+  - *A1.1 correction (same day, before any outcome use).* The first wording ("no more than 1 m further from the ball") also forbade dropping towards goal, the defender's natural move. A descriptive check showed it turned 80 % of red cases into "dilemma", so it was replaced. S1 and S2 do not depend on it.
   - **body_shape**: ≤ 1 m.
   - **readjust**: 1–3 m, with at least 1 s between run start and pass.
   - **dilemma**: everything else, including no admissible spot within 5 m.
