@@ -1,12 +1,12 @@
 # Ball-You-Man: can the defender see both the ball and his man?
 
-Every coach shouts it: *ball and man*. Tracking data knows where every defender stands, but not what he can see. Ball-You-Man turns a 2,500-year-old theorem into a perception metric for every off-ball run, calibrates it with SkillCorner body pose, and tells the coach how many metres would have fixed it.
+Every coach shouts it: *ball and man*. Tracking data knows where every defender stands, but not what he can see. Ball-You-Man measures, from tracking alone, whether the defender responsible for a run can see both the ball and the runner. It checks this against SkillCorner body pose and says how many metres would have fixed it.
 
 ![Figure 1](outputs/fig1_split_vision.png)
 
 ## One angle, one circle
 
-The **split-vision angle** (SVA) is the angle, at the defender, between the ball and the runner. By Thales' theorem, the SVA exceeds 90° exactly when the defender stands **inside the circle whose diameter joins ball and runner** (Fig. 1A). From inside it, keeping both in view means turning the head away from one of them.
+The **split-vision angle** (SVA) is the angle, at the defender, between the ball and the runner. By Thales' theorem, the SVA exceeds 90° exactly when the defender stands **inside the circle whose diameter joins ball and runner** (Fig. 1A). From inside it, keeping one in view means turning the head away from the other.
 
 We split it into three zones at the pass:
 - **green**: ball and runner both in central vision;
@@ -15,47 +15,40 @@ We split it into three zones at the pass:
 
 The amber threshold (68°) is not a guess. It is where pose says the runner leaves a ±60° head cone half of the time (Fig. 1B).
 
-## Measuring perception without a camera on every head
+## Pose as the teacher
 
-SkillCorner released body pose for two matches. We use it as a **teacher**: the head yaw (ear midpoint → nose) says whether the runner is inside the defender's head cone at the moment of the pass. A tracking-only model is trained on one pose match and tested on the other (H1, pre-registered):
+SkillCorner released body pose for two matches. The head direction (ear midpoint → nose) tells us whether the runner was inside the defender's head cone at the pass. We trained on one match and tested on the other, in both directions (pre-registered). AUC is 1 for perfect ranking and 0.5 for chance.
 
-- **Tracking model, AUC on the held-out match:** 0.96 (95 % CI 0.94–0.97) and 0.94 (0.92–0.96).
-- **Facing baseline** (where the defender's body is heading): 0.79 and 0.75.
+- **The angle alone, with no fitting:** AUC 0.94 and 0.91.
+- **Tracking-only model:** 0.96 (95 % CI 0.94–0.97) and 0.94 (0.92–0.96).
+- **Baseline**, the direction the defender is moving: 0.79 and 0.75.
+- **Placebo**, the angle towards a random other attacker: 0.47 and 0.49.
+- **Defenders watch the ball:** inside the circle, the head points closer to the ball than to the runner in 90–97 % of cases.
 
-- **The geometry alone carries the signal.** The SVA, with no fitting, beats the obvious baseline (where the defender's body is heading).
-- **It is not trivially mechanical.** The SVA towards a random other attacker (placebo) predicts nothing.
-- **Defenders watch the ball.** When the SVA exceeds 90°, the head is closer to the ball than to the runner in 90–97 % of cases (H2).
-- **The circle is the edge of sight.** With the widest field (±90°), the 50 % point lands at 91–93.5° in both matches: the edge of the Thales circle.
+So a tracking-only rule scales from 2 pose matches to every match SkillCorner tracks.
 
-Because the rule needs only tracking, it scales from 2 pose matches to every match SkillCorner tracks.
+## Does it cost completed passes? Not measurably, yet
 
-## Does it cost anything? An honest null
-
-The pre-registered impact test (H3) asks whether a red-zone defender at the pass makes the pass more likely to be completed than SkillCorner's own expected completion (xPass) predicts. It uses 1,673 targeted threat runs from 20 matches, in a GEE logistic model clustered by match, adjusted for xPass, run type, distances, pressure and phase.
+We asked whether a red-zone defender at the pass makes the pass more likely to be completed than **xPass** (SkillCorner's expected completion) predicts. The sample is 1,673 targeted threat runs from 20 matches, controlled for xPass, run type, distances, pressure and phase.
 
 ![Figure 2](outputs/fig2_impact.png)
 
-- **Primary result: null.** Odds ratio 0.85 (95 % CI 0.69–1.04); match bootstrap 0.68–1.07.
-- **Too few matches to see a small effect.** With 20 matches we could only detect an odds ratio of about 1.34.
-- **Secondary analyses** (registered after seeing H3) point the other way, but not significantly:
-  - with zonal responsibility, 1.11;
-  - when nobody can see both, 1.22;
-  - pose-measured "unseen", 1.24–1.39 on only 140 runs.
+- **Pre-registered result: null.** Odds ratio 0.85 (95 % CI 0.69–1.04). With 20 matches, only effects above 1.34 were detectable.
+- **Seven analysis choices** ([robustness](docs/ROBUSTNESS.md)) give odds ratios from 0.76 to 1.11: no robust effect.
+- **A plausible, untested reason:** inside the circle the defender is also near the passing lane, so what he loses in sight he may win back by cutting the pass.
 
-Across seven analysis choices the odds ratio ranges from 0.76 to 1.11 ([robustness](docs/ROBUSTNESS.md)). A plausible reason: inside the circle the defender is also near the passing lane, so what he loses in sight he may win back by cutting the pass.
-
-We report this as it is: the *measurement* is solid, the *consequence* is not yet established. Detecting an odds ratio of 1.2 would take about 115 matches, a small fraction of SkillCorner's catalogue.
+The *measurement* is solid; the *consequence* needs more matches than the open data has.
 
 ## Who is responsible? A coach's rule
 
-The nearest defender is often not the right one. Runs that attack the **last line** belong to the back-line defender whose **lane** contains the runner, the zonal logic of a back four. Runs in front of the line are man-oriented. A visual audit found the lane rule right in 5 of 6 disagreements with a pure marking assignment. A blind expert validation of 40 clips is under way.
+The nearest defender is often not the right one. Runs that attack the **last line** belong to the back-line defender whose **lane** contains the runner, the zonal logic of a back four. Runs in front of the line are man-oriented. A coach is validating this blind on 40 clips.
 
 ## From metric to coaching
 
 For a red-zone defender, a grid search finds the **smallest move** that restores split vision while staying goal-side, keeping the mark and staying with the play. Each case gets a coaching label (Fig. 2B):
 - **Body shape** (≤ 1 m): open up. A habit, coachable on the training ground.
 - **Readjust** (1–3 m, with ≥ 1 s available): a few steps while tracking the runner.
-- **Dilemma**: no reachable spot. A structural problem, not an individual error.
+- **Dilemma**: no reachable spot. A structural problem, not an individual error, and the most common case.
 
 ## New columns for every SkillCorner match
 
@@ -71,6 +64,8 @@ For every off-ball run, at its start and at the pass, it writes these columns, k
 - `collectively_unwatched`: no defender who could intervene can see both.
 
 They drop straight into SkillCorner's dynamic events.
+
+**Any provider.** For a frame of any [kloppy](https://kloppy.pysport.org) tracking dataset (SkillCorner, Metrica, Tracab, Second Spectrum and others), `ballyouman.kloppy_adapter.frame_split_vision` returns the angle for every defender–attacker pair. It is tested against our own pipeline.
 
 ## Reproduce
 
@@ -92,7 +87,7 @@ ballyouman reproduce          # + body pose (1.3 GB): H1, H2, S4, figure 1
 - The [data traps we handle](docs/DATA.md), such as Git LFS pointers, half-time direction flips and unscaled event coordinates.
 
 **Limitations.**
-- Pose covers 2 matches, mostly near the ball.
+- Pose covers 2 matches, and mostly players near the ball (camera view).
 - Head yaw is not gaze.
 - Runs exist only when the runner is a passing option, so we condition on viable runs.
 - Set pieces are absent.

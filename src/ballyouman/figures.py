@@ -195,7 +195,7 @@ def make_figure2(outputs: Path, out_path: Path) -> Path:
     a.set_yticks(ys)
     a.set_yticklabels([r[0] for r in rows], fontsize=8)
     a.set_xlabel("odds ratio of completing the pass, beyond SkillCorner xPass")
-    a.set_title("A  Impact: same direction, not significant on 20 matches", loc="left", fontsize=10,
+    a.set_title("A  Impact: no robust effect on 20 matches", loc="left", fontsize=10,
                 color=INK, weight="bold")
     _style(a)
     cats = pd.DataFrame(sec["S3_categories"]["by_subtype"]).T
