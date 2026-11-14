@@ -21,17 +21,18 @@ from .runs import build_run_table
 from .zones import RED, correction_distance, zone
 
 V_STAR_PASS = 68.0  # frozen after H1 (outputs/h1.json)
+V_STAR_START = 59.0
 FORMULA = ("received ~ C(zone, Treatment('green')) + logit_xpass + C(event_subtype) + dist_runner_goal"
            " + dist_def_runner + C(pressure) + C(phase)")
 
 
 def h3_table(data_dir: Path | None = None, method: str = "hungarian",
-             runs: pd.DataFrame | None = None) -> pd.DataFrame:
+             runs: pd.DataFrame | None = None, instant: str = "pass", v_star: float = V_STAR_PASS) -> pd.DataFrame:
     if runs is None:
         runs = pd.concat([build_run_table(m, data_dir) for m in MATCH_IDS], ignore_index=True)
-    t = runs[(runs.method == method) & (runs.instant == "pass") & runs.is_threat & (runs.targeted == True)
+    t = runs[(runs.method == method) & (runs.instant == instant) & runs.is_threat & runs.targeted.eq(True)
              & runs.paired_within_max].copy()
-    t["zone"] = zone(t.sva.to_numpy(), V_STAR_PASS)
+    t["zone"] = zone(t.sva.to_numpy(), v_star)
     x = t.xpass_completion.astype(float).clip(1e-3, 1 - 1e-3)
     t["logit_xpass"] = np.log(x / (1 - x))
     t["pressure"] = t.pp_pressure_start.fillna("missing")
@@ -174,7 +175,7 @@ def run_s4(data_dir: Path | None = None, method: str = "zonal", phi: float = 60.
 
     parts = [pose_pair_table(m, data_dir, method=method) for m in POSE_MATCH_IDS]
     t = pd.concat(parts, ignore_index=True)
-    t = t[(t.instant == "pass") & t.is_threat & (t.targeted == True) & t.head_yaw.notna()].copy()
+    t = t[(t.instant == "pass") & t.is_threat & t.targeted.eq(True) & t.head_yaw.notna()].copy()
     t["unseen"] = (t.head_runner_angle > phi).astype(int)
     x = t.xpass_completion.astype(float).clip(1e-3, 1 - 1e-3)
     t["logit_xpass"] = np.log(x / (1 - x))
@@ -196,4 +197,38 @@ def run_s4(data_dir: Path | None = None, method: str = "zonal", phi: float = 60.
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(out, fh, indent=2, default=str)
+    return out
+
+
+def run_robustness(data_dir: Path | None = None, runs: pd.DataFrame | None = None,
+                   out_path: Path | None = None) -> dict:
+    """H3 model (red vs green, GEE point estimate and 95% CI) under alternative analysis choices."""
+    if runs is None:
+        runs = pd.concat([build_run_table(m, data_dir) for m in MATCH_IDS], ignore_index=True)
+    term = "C(zone, Treatment('green'))[T.red]"
+    variants = {
+        "primary (hungarian, pass)": dict(method="hungarian"),
+        "zonal responsibility": dict(method="zonal"),
+        "nearest defender": dict(method="nearest"),
+        "nearest goal-side defender": dict(method="nearest_goal_side"),
+        "runner and defender camera-detected": dict(method="hungarian", keep=lambda t: t.def_detected
+                                                     & t.runner_detected),
+        "pair within 10 m": dict(method="hungarian", keep=lambda t: t.dist_def_runner <= 10),
+        "measured at run start (V* 59)": dict(method="hungarian", instant="start", v_star=V_STAR_START),
+    }
+    out = {}
+    for name, v in variants.items():
+        t = h3_table(data_dir, method=v["method"], runs=runs, instant=v.get("instant", "pass"),
+                     v_star=v.get("v_star", V_STAR_PASS))
+        if "keep" in v:
+            t = t[v["keep"](t).astype(bool)]
+        res = _fit_gee(t)
+        b, se = float(res.params[term]), float(res.bse[term])
+        out[name] = {"n": len(t), "share_red": round(float((t.zone == RED).mean()), 3),
+                     "or_red_vs_green": round(float(np.exp(b)), 3),
+                     "ci95": [round(float(np.exp(b - 1.96 * se)), 3), round(float(np.exp(b + 1.96 * se)), 3)]}
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=2)
     return out

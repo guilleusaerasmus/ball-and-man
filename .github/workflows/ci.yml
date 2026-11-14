@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"  # weekly: catches upstream data or dependency breakage
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -e ".[viz,dev]"
+      - run: ruff check src scripts tests
+      - run: pytest -q
+
+  reproduce-fast:
+    # end-to-end "out of the box" check: fresh download of the official data, every tracking-only result
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BALLYOUMAN_DATA: ${{ github.workspace }}/.data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: .data/matches
+          key: skillcorner-opendata-${{ hashFiles('src/ballyouman/data.py') }}
+      - run: python -m pip install -e ".[viz]"
+      - run: ballyouman reproduce --fast --n-boot 200 --out ci-outputs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outputs-fast
+          path: ci-outputs/

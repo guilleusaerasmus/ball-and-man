@@ -30,9 +30,17 @@ ballyouman = "ballyouman.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+# frozen model coefficients (numbers fitted on the pose matches, not data)
+ballyouman = ["unseen_model.json"]
+
 [tool.ruff]
 line-length = 110
 target-version = "py311"
+
+[tool.ruff.lint]
+# explicit rule set, so results do not change with the ruff version
+select = ["E4", "E7", "E9", "F", "W", "RUF100"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

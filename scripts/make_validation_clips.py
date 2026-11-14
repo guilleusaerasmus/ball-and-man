@@ -16,17 +16,17 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from matplotlib.animation import FuncAnimation, PillowWriter  # noqa: E402
-from mplsoccer import Pitch  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.animation import FuncAnimation, PillowWriter
+from mplsoccer import Pitch
 
-from ballyouman.data import MATCH_IDS  # noqa: E402
-from ballyouman.impact import V_STAR_PASS  # noqa: E402
-from ballyouman.io import load_match_meta, load_tracking_frames  # noqa: E402
-from ballyouman.runs import build_run_table  # noqa: E402
-from ballyouman.zones import correction_category, correction_distance, zone  # noqa: E402
+from ballyouman.data import MATCH_IDS
+from ballyouman.impact import V_STAR_PASS
+from ballyouman.io import load_match_meta, load_tracking_frames
+from ballyouman.runs import build_run_table
+from ballyouman.zones import correction_category, correction_distance, zone
 
 PRE_S, POST_S, FPS = 3.0, 1.0, 5
 ATT, DEF = "#d1495b", "#2e6f95"
