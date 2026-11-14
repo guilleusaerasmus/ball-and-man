@@ -80,16 +80,16 @@
     },
     "red_avoidable_vs_dilemma": {
       "avoidable_le2m": {
-        "n": 117,
-        "received": 0.564,
-        "xpass": 0.509,
-        "received_minus_xpass": 0.055
+        "n": 193,
+        "received": 0.606,
+        "xpass": 0.545,
+        "received_minus_xpass": 0.061
       },
       "dilemma_or_far": {
-        "n": 545,
-        "received": 0.594,
-        "xpass": 0.564,
-        "received_minus_xpass": 0.031
+        "n": 469,
+        "received": 0.582,
+        "xpass": 0.558,
+        "received_minus_xpass": 0.024
       }
     }
   },

@@ -30,40 +30,40 @@
   "S3_categories": {
     "n_red": 1995,
     "overall": {
-      "dilemma": 0.804,
-      "body_shape": 0.169,
-      "readjust": 0.027
+      "dilemma": 0.641,
+      "readjust": 0.189,
+      "body_shape": 0.169
     },
     "by_subtype": {
       "behind": {
         "body_shape": 0.17,
-        "dilemma": 0.79,
-        "readjust": 0.04
+        "dilemma": 0.54,
+        "readjust": 0.3
       },
       "cross_receiver": {
         "body_shape": 0.19,
-        "dilemma": 0.78,
-        "readjust": 0.03
+        "dilemma": 0.74,
+        "readjust": 0.06
       },
       "overlap": {
         "body_shape": 0.13,
-        "dilemma": 0.85,
-        "readjust": 0.02
+        "dilemma": 0.66,
+        "readjust": 0.21
       },
       "pulling_half_space": {
         "body_shape": 0.19,
-        "dilemma": 0.75,
-        "readjust": 0.06
+        "dilemma": 0.41,
+        "readjust": 0.41
       },
       "run_ahead_of_the_ball": {
         "body_shape": 0.16,
-        "dilemma": 0.83,
-        "readjust": 0.02
+        "dilemma": 0.65,
+        "readjust": 0.2
       },
       "underlap": {
         "body_shape": 0.21,
-        "dilemma": 0.74,
-        "readjust": 0.05
+        "dilemma": 0.44,
+        "readjust": 0.35
       }
     }
   }

@@ -4,6 +4,7 @@ data/
 *.jsonl.zip
 *.parquet
 outputs/cache/
+outputs/notebook/
 # python
 __pycache__/
 *.py[cod]

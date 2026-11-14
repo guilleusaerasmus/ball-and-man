@@ -1,0 +1,39 @@
+{
+  "phi": 60.0,
+  "features": [
+    "sva",
+    "sva_sq",
+    "log_dist_def_runner",
+    "log_dist_def_ball",
+    "facing_runner_angle"
+  ],
+  "trained_on": [
+    1925299,
+    1996435
+  ],
+  "pairing": "hungarian",
+  "instants": {
+    "pass": {
+      "n": 814,
+      "coef": {
+        "const": -7.60549288199649,
+        "sva": 0.06656218722917019,
+        "sva_sq": -0.0009539192011977022,
+        "log_dist_def_runner": 0.041489402352563466,
+        "log_dist_def_ball": 0.3647541920791282,
+        "facing_runner_angle": 0.02488593427108897
+      }
+    },
+    "start": {
+      "n": 736,
+      "coef": {
+        "const": -5.907734024493461,
+        "sva": 0.069668137013535,
+        "sva_sq": -0.014990819357513677,
+        "log_dist_def_runner": 0.0456382715185827,
+        "log_dist_def_ball": 0.10162539438817274,
+        "facing_runner_angle": 0.024436357503993953
+      }
+    }
+  }
+}

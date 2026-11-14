@@ -1,0 +1,65 @@
+{
+  "primary (hungarian, pass)": {
+    "n": 1673,
+    "share_red": 0.396,
+    "or_red_vs_green": 0.846,
+    "ci95": [
+      0.688,
+      1.04
+    ]
+  },
+  "zonal responsibility": {
+    "n": 1672,
+    "share_red": 0.384,
+    "or_red_vs_green": 1.112,
+    "ci95": [
+      0.87,
+      1.422
+    ]
+  },
+  "nearest defender": {
+    "n": 1759,
+    "share_red": 0.446,
+    "or_red_vs_green": 1.059,
+    "ci95": [
+      0.849,
+      1.322
+    ]
+  },
+  "nearest goal-side defender": {
+    "n": 1685,
+    "share_red": 0.3,
+    "or_red_vs_green": 0.764,
+    "ci95": [
+      0.592,
+      0.987
+    ]
+  },
+  "runner and defender camera-detected": {
+    "n": 1479,
+    "share_red": 0.414,
+    "or_red_vs_green": 0.816,
+    "ci95": [
+      0.652,
+      1.021
+    ]
+  },
+  "pair within 10 m": {
+    "n": 1438,
+    "share_red": 0.404,
+    "or_red_vs_green": 0.826,
+    "ci95": [
+      0.658,
+      1.036
+    ]
+  },
+  "measured at run start (V* 59)": {
+    "n": 1622,
+    "share_red": 0.39,
+    "or_red_vs_green": 0.928,
+    "ci95": [
+      0.739,
+      1.164
+    ]
+  }
+}

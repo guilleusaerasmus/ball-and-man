@@ -30,6 +30,7 @@ Every file is checked after download: the size and JSON/CSV validity for trackin
 | 15 | Data was refreshed upstream (v3, Sep 2026) | Commit and revision pinned (`data`) |
 
 ## Numbers (20 matches)
-- 9,898 off-ball runs; 5,229 threat runs (`behind`, `run_ahead_of_the_ball`, `cross_receiver`, `overlap`, `underlap`, `pulling_half_space`).
+- 9,898 off-ball runs in the events, of which 9,892 are measurable (ball and runner present in the tracking frame at run start or pass).
+- 5,229 threat runs (5,223 measurable): `behind`, `run_ahead_of_the_ball`, `cross_receiver`, `overlap`, `underlap` and `pulling_half_space`.
 - About 89 % of runs have the runner camera-detected; only 6 % have the runner more than 30 m from the ball.
 - 1,673 targeted threat runs with a responsible defender within 15 m at pass time (the H3 population).

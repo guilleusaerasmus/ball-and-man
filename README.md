@@ -45,7 +45,7 @@ The nearest defender is often not the right one. Runs that attack the **last lin
 
 ## From metric to coaching
 
-For a red-zone defender, a grid search finds the **smallest move** that restores split vision while staying goal-side, keeping the mark and staying with the play. Each case gets a coaching label (Fig. 2B):
+For a red-zone defender, a grid search finds the **smallest move** that restores split vision while staying goal-side, keeping the mark and staying with the play. Each case gets a coaching label (Fig. 2B; overall 17 %, 19 % and 64 %):
 - **Body shape** (≤ 1 m): open up. A habit, coachable on the training ground.
 - **Readjust** (1–3 m, with ≥ 1 s available): a few steps while tracking the runner.
 - **Dilemma**: no reachable spot. A structural problem, not an individual error, and the most common case.

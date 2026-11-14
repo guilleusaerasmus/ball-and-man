@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 from matplotlib.patches import Circle, FancyArrowPatch, Wedge
+from matplotlib.ticker import NullFormatter
 from mplsoccer import Pitch
 
 from .data import POSE_MATCH_IDS
@@ -192,6 +193,7 @@ def make_figure2(outputs: Path, out_path: Path) -> Path:
     a.set_xscale("log")
     a.set_xticks([0.5, 0.75, 1, 1.5, 2, 3])
     a.set_xticklabels(["0.5", "0.75", "1", "1.5", "2", "3"])
+    a.xaxis.set_minor_formatter(NullFormatter())
     a.set_yticks(ys)
     a.set_yticklabels([r[0] for r in rows], fontsize=8)
     a.set_xlabel("odds ratio of completing the pass, beyond SkillCorner xPass")
@@ -200,6 +202,7 @@ def make_figure2(outputs: Path, out_path: Path) -> Path:
     _style(a)
     cats = pd.DataFrame(sec["S3_categories"]["by_subtype"]).T
     cats = cats.reindex(columns=["body_shape", "readjust", "dilemma"]).fillna(0)
+    cats = cats.div(cats.sum(axis=1), axis=0)  # shares are rounded in the JSON; renormalise each bar
     cats.index = [SUBTYPE_LABEL.get(i, i) for i in cats.index]
     cats = cats.sort_values("dilemma")
     left = np.zeros(len(cats))

@@ -52,7 +52,9 @@ def _marginal_rd(res, t: pd.DataFrame) -> float:
     """Average predicted P(received) if every pair were red minus if every pair were green."""
     red, green = t.copy(), t.copy()
     red["zone"], green["zone"] = "red", "green"
-    return float(res.predict(red).mean() - res.predict(green).mean())
+    with np.errstate(over="ignore"), warnings.catch_warnings():  # degenerate bootstrap replicates
+        warnings.simplefilter("ignore")
+        return float(res.predict(red).mean() - res.predict(green).mean())
 
 
 def run_h3(data_dir: Path | None = None, n_boot: int = 2000, seed: int = 11,
