@@ -5,6 +5,7 @@ and shown WITHOUT any zone, circle or class, so the expert judges blind. The ans
 to a separate JSON that the labelling page does not read.
 
 Usage: python scripts/make_validation_clips.py OUT_DIR [--n-per-stratum 10] [--seed 2026]
+       [--exclude OLD_DIR/answer_key.json ...] [--prefix V]   # fresh clips, never seen before
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ PRE_S, POST_S, FPS = 3.0, 1.0, 5
 ATT, DEF = "#d1495b", "#2e6f95"
 
 
-def pick_clips(n_per: int, seed: int) -> pd.DataFrame:
+def pick_clips(n_per: int, seed: int, exclude: set[tuple[int, str]] = frozenset(), prefix: str = "C") -> pd.DataFrame:
     runs = pd.concat([build_run_table(m) for m in MATCH_IDS], ignore_index=True)
     t = runs[(runs.method == "zonal") & (runs.instant == "pass") & runs.is_threat & runs.paired_within_max].copy()
     t["zone"] = zone(t.sva.to_numpy(), V_STAR_PASS)
@@ -41,11 +42,12 @@ def pick_clips(n_per: int, seed: int) -> pd.DataFrame:
         correction_category(correction_distance(r.def_x, r.def_y, r.ball_x, r.ball_y, r.runner_x, r.runner_y,
                                                 r.goal_x)[0], a) if r.zone == "red" else r.zone
         for r, a in zip(t.itertuples(), dt)]
+    t = t[[(int(m), str(e)) not in exclude for m, e in zip(t.match_id, t.event_id)]].copy()
     t["stratum"] = t.category.replace({"body_shape": "red_fixable", "readjust": "red_fixable", "dilemma": "red_dilemma"})
     rng = np.random.default_rng(seed)
     picks = [g.iloc[rng.choice(len(g), size=min(n_per, len(g)), replace=False)] for _, g in t.groupby("stratum")]
     out = pd.concat(picks).sample(frac=1.0, random_state=seed).reset_index(drop=True)
-    out["clip_id"] = [f"C{i + 1:02d}" for i in range(len(out))]
+    out["clip_id"] = [f"{prefix}{i + 1:02d}" for i in range(len(out))]
     return out
 
 
@@ -135,10 +137,14 @@ def main() -> None:
     ap.add_argument("out_dir")
     ap.add_argument("--n-per-stratum", type=int, default=10)
     ap.add_argument("--seed", type=int, default=2026)
+    ap.add_argument("--exclude", nargs="*", default=[], help="answer_key.json files of earlier sets")
+    ap.add_argument("--prefix", default="C", help="clip-id prefix (use a new one for each set)")
     args = ap.parse_args()
+    seen = {(int(r["match_id"]), str(r["event_id"])) for f in args.exclude
+            for r in json.loads(Path(f).read_text(encoding="utf-8"))}
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    clips = pick_clips(args.n_per_stratum, args.seed)
+    clips = pick_clips(args.n_per_stratum, args.seed, seen, args.prefix)
     for row in clips.itertuples():
         render_clip(row, out / f"{row.clip_id}.gif")
     key_cols = ["clip_id", "match_id", "event_id", "frame", "event_subtype", "stratum", "category", "zone", "sva",
