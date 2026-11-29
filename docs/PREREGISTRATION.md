@@ -2,7 +2,7 @@
 
 Draft v0.1, written 2026-11-13 **before** any modelled outcome analysis. Will be frozen in a git commit before the H3 code is run.
 
-> **Status:** frozen in commit `a79b412` (2026-11-13 16:13 +01:00), which contains no impact code (`impact.py` first appears in `c6ea724`). Check with `git show --stat a79b412`. Everything after Amendment A1 below was added later and is labelled as such.
+> **Status:** frozen in commit `fb4408a` (2026-11-13 16:13 +01:00), which contains no impact code (`impact.py` first appears in `1fc7619`). Check with `git show --stat fb4408a`. Everything after Amendment A1 below was added later and is labelled as such.
 
 ## Transparency note: what had been looked at before this document
 - **Pose match 1925299** (exploration on 12–13 Nov 2026):
