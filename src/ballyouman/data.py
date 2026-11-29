@@ -11,10 +11,13 @@ pointer, so they are fetched from ``media.githubusercontent.com`` instead.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import shutil
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -84,14 +87,63 @@ def _sha256(path: Path, chunk: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
-def _fetch(url: str, dest: Path, timeout: float = 120.0) -> None:
-    """Stream ``url`` to ``dest`` atomically (write ``.part`` then rename)."""
+def _expected_total(resp, offset: int) -> int | None:
+    """Full file size announced by the server (Content-Range on a 206, else Content-Length)."""
+    rng = resp.headers.get("Content-Range")  # "bytes 100-199/97091519"
+    if rng and "/" in rng and not rng.endswith("/*"):
+        return int(rng.rsplit("/", 1)[1])
+    length = resp.headers.get("Content-Length")
+    return offset + int(length) if length is not None else None
+
+
+def _fetch(url: str, dest: Path, timeout: float = 120.0, retries: int = 8, backoff: float = 2.0) -> None:
+    """Stream ``url`` to ``dest`` atomically (write ``.part`` then rename).
+
+    Large downloads over slow links do get interrupted, so a dropped or stalled connection is
+    retried with exponential backoff and resumed from the bytes already on disk (HTTP Range;
+    both GitHub LFS and Hugging Face support it). The file is only renamed into place once its
+    size matches what the server announced, so a silently truncated transfer is never accepted.
+    """
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp, open(tmp, "wb") as out:
-        shutil.copyfileobj(resp, out, length=1 << 20)
-    tmp.replace(dest)
+    last_error: Exception | None = None
+    for attempt in range(retries + 1):
+        if attempt:
+            wait = min(backoff * 2 ** (attempt - 1), 60.0)
+            print(f"  retry {attempt}/{retries} in {wait:.0f} s ({last_error})", flush=True)
+            time.sleep(wait)
+        offset = tmp.stat().st_size if tmp.is_file() else 0
+        headers = {"User-Agent": _USER_AGENT}
+        if offset:
+            headers["Range"] = f"bytes={offset}-"
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if offset and resp.status != 206:  # server ignored the range: start over
+                    offset = 0
+                total = _expected_total(resp, offset)
+                with open(tmp, "ab" if offset else "wb") as out:
+                    shutil.copyfileobj(resp, out, length=1 << 20)
+        except urllib.error.HTTPError as e:
+            if e.code == 416:  # range past the end: the partial file is stale, restart it
+                tmp.unlink(missing_ok=True)
+                last_error = e
+                continue
+            if e.code < 500 and e.code not in (408, 429):
+                raise  # a wrong URL or a refusal will not fix itself
+            last_error = e
+            continue
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:  # timeouts, resets, short reads
+            last_error = e
+            continue
+        size = tmp.stat().st_size
+        if total is not None and size != total:
+            last_error = ConnectionError(f"got {size} of {total} bytes")
+            continue
+        tmp.replace(dest)
+        return
+    raise RuntimeError(f"could not download {url} after {retries + 1} attempts: {last_error}. "
+                       f"Run the same command again to resume from {tmp.name}.")
 
 
 def _valid_match_file(path: Path, kind: str) -> bool:
@@ -144,7 +196,7 @@ def download_pose(match_id: int, data_dir: Path | None = None, verbose: bool = T
         return path
     if verbose:
         print(f"downloading pose {path.name} (~{size / 1e6:.0f} MB)", flush=True)
-    _fetch(f"{_HF}/{match_id}.jsonl.zip", path, timeout=600.0)
+    _fetch(f"{_HF}/{match_id}.jsonl.zip", path)
     if path.stat().st_size != size or _sha256(path) != sha:
         path.unlink(missing_ok=True)
         raise RuntimeError(f"pose file for match {match_id} failed the size/sha256 check")
