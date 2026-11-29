@@ -4,6 +4,7 @@ Stages: the run plays out until the pass -> the Thales circle appears -> the def
 appears -> the correction that restores split vision. No broadcast footage is used.
 
 Usage: python scripts/make_video_clip.py OUT.mp4 [--match 1996435 --event 1_363]
+``render_scene`` is reused by ``make_video.py`` with the timings of the voice-over.
 """
 
 from __future__ import annotations
@@ -27,19 +28,21 @@ FPS = 10  # tracking frame rate: one video frame per tracking frame while the pl
 PRE_S, FADE_S, HOLD_S = 4.0, 0.8, 2.2
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("out")
-    ap.add_argument("--match", type=int, default=FIG1_SCENE[0])
-    ap.add_argument("--event", default=FIG1_SCENE[1])
-    args = ap.parse_args()
+DEFAULT_STAGES = (("circle", FADE_S + HOLD_S), ("cone", FADE_S + HOLD_S), ("fix", FADE_S + HOLD_S))
+
+
+def render_scene(out: str | Path, match_id: int = FIG1_SCENE[0], event_id: str = FIG1_SCENE[1],
+                 pre_s: float = PRE_S, stages: tuple[tuple[str, float], ...] = DEFAULT_STAGES) -> float:
+    """Render the scene to ``out``; ``pre_s`` seconds of play up to the pass (0 = none), then each overlay
+    stage (``circle``, ``cone``, ``fix``) for its duration in seconds. Earlier overlays stay visible.
+    Returns the clip length in seconds."""
     tables = {m: pose_pair_table(m, method="zonal") for m in POSE_MATCH_IDS}
-    r = _scene_row(tables, args.match, args.event)
+    r = _scene_row(tables, match_id, event_id)
     mid, f_pass = int(r.match_id), int(r.frame)
     meta = load_match_meta(mid)
     team_of = meta.team_of()
-    play = list(range(f_pass - int(PRE_S * 10), f_pass + 1))
-    frames = load_tracking_frames(mid, set(play))
+    play = list(range(f_pass - int(round(pre_s * FPS)), f_pass + 1)) if pre_s > 0 else []
+    frames = load_tracking_frames(mid, set(play) | {f_pass})
     play = [f for f in play if f in frames and frames[f].ball is not None]
     rid, did = int(r.player_id), int(r.defender_id)
     bx, by, rx, ry, dx, dy = r.ball_x, r.ball_y, r.runner_x, r.runner_y, r.def_x, r.def_y
@@ -72,16 +75,16 @@ def main() -> None:
         b = fr.ball
         dyn.append(ax.scatter(b[0], b[1], s=120, c="white", edgecolors=INK, linewidths=2, zorder=7))
 
-    n_fade, n_hold = int(FADE_S * FPS), int(HOLD_S * FPS)
-    stages = [("play", k) for k in range(len(play))]
-    for stage in ("circle", "cone", "fix"):
-        stages += [(stage, k) for k in range(n_fade + n_hold)]
+    n_fade = int(FADE_S * FPS)
+    seq = [("play", k) for k in range(len(play))]
+    for stage, secs in stages:
+        seq += [(stage, k) for k in range(int(round(secs * FPS)))]
 
     def update(i: int):
         for a in dyn:
             a.remove()
         dyn.clear()
-        stage, k = stages[i]
+        stage, k = seq[i]
         if stage == "play":
             draw_players(play[k])
             caption.set_text("the pass" if play[k] == f_pass else "")
@@ -110,11 +113,21 @@ def main() -> None:
 
     writer = FFMpegWriter(fps=FPS, codec="libx264", extra_args=["-pix_fmt", "yuv420p"])
 
-    anim = FuncAnimation(fig, update, frames=len(stages), blit=False)
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    anim.save(args.out, writer=writer, dpi=150)
+    anim = FuncAnimation(fig, update, frames=len(seq), blit=False)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    anim.save(str(out), writer=writer, dpi=150)
     plt.close(fig)
-    print(f"{len(stages) / FPS:.1f} s -> {args.out}")
+    return len(seq) / FPS
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--match", type=int, default=FIG1_SCENE[0])
+    ap.add_argument("--event", default=FIG1_SCENE[1])
+    args = ap.parse_args()
+    secs = render_scene(args.out, args.match, args.event)
+    print(f"{secs:.1f} s -> {args.out}")
 
 
 if __name__ == "__main__":

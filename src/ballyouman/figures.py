@@ -168,12 +168,14 @@ def make_figure1(out_path: Path, data_dir: Path | None = None) -> Path:
     return out_path
 
 
-def make_figure2(outputs: Path, out_path: Path) -> Path:
-    def load(name: str) -> dict:
-        with open(outputs / name, encoding="utf-8") as fh:
-            return json.load(fh)
+def _load_json(outputs: Path, name: str) -> dict:
+    with open(outputs / name, encoding="utf-8") as fh:
+        return json.load(fh)
 
-    h3, sec = load("h3.json"), load("secondary.json")
+
+def plot_impact_forest(a, outputs: Path) -> None:
+    """Odds ratios (95 % CI) of the primary and secondary impact analyses."""
+    h3, sec = _load_json(outputs, "h3.json"), _load_json(outputs, "secondary.json")
     rows = [("H3 red vs green\n(primary, pre-registered)", h3["or_red_vs_green"], h3["ci95_gee"], INK),
             ("S1 red vs green\n(zonal responsibility)", sec["S1_zonal"]["or_red_vs_green"], sec["S1_zonal"]["ci95"],
              MUTED),
@@ -181,9 +183,8 @@ def make_figure2(outputs: Path, out_path: Path) -> Path:
              sec["S2_team_unwatched"]["ci95"], MUTED)]
     s4 = outputs / "s4_zonal_phi60.json"
     if s4.is_file():
-        d = load(s4.name)
+        d = _load_json(outputs, s4.name)
         rows.append((f"S4 unseen by the head\n(pose, n={d['n']})", d["or_unseen"], d["ci95"], MUTED))
-    fig, (a, b) = plt.subplots(1, 2, figsize=(12.5, 4.2), gridspec_kw={"width_ratios": [1, 1.1]})
     ys = np.arange(len(rows))[::-1]
     for y, (_, est, ci, c) in zip(ys, rows):
         a.plot(ci, [y, y], color=c, lw=2)
@@ -200,6 +201,11 @@ def make_figure2(outputs: Path, out_path: Path) -> Path:
     a.set_title("A  Impact: no robust effect on 20 matches", loc="left", fontsize=10,
                 color=INK, weight="bold")
     _style(a)
+
+
+def plot_categories(b, outputs: Path) -> None:
+    """Coaching categories of red-zone defenders at pass time, by run subtype."""
+    sec = _load_json(outputs, "secondary.json")
     cats = pd.DataFrame(sec["S3_categories"]["by_subtype"]).T
     cats = cats.reindex(columns=["body_shape", "readjust", "dilemma"]).fillna(0)
     cats = cats.div(cats.sum(axis=1), axis=0)  # shares are rounded in the JSON; renormalise each bar
@@ -217,6 +223,12 @@ def make_figure2(outputs: Path, out_path: Path) -> Path:
     b.set_title("B  How much of it is coachable?", loc="left", fontsize=10, color=INK, weight="bold", pad=22)
     b.tick_params(axis="y", labelsize=8)
     _style(b)
+
+
+def make_figure2(outputs: Path, out_path: Path) -> Path:
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12.5, 4.2), gridspec_kw={"width_ratios": [1, 1.1]})
+    plot_impact_forest(a, outputs)
+    plot_categories(b, outputs)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=160, bbox_inches="tight", facecolor="white")
