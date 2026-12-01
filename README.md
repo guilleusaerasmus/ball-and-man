@@ -17,7 +17,7 @@ The amber threshold (68°) is not a guess. It is where pose says the runner leav
 
 ## Pose as the teacher
 
-SkillCorner released body pose for two matches. The head direction (ear midpoint → nose) tells us whether the runner was inside the defender's head cone at the pass. We trained on one match and tested on the other, in both directions, pre-registered before match 1996435 was ever opened (1925299 had been explored). AUC is 1 for perfect ranking and 0.5 for chance.
+SkillCorner released body pose for two matches. The head direction (ear midpoint → nose) tells us whether the runner was inside the defender's head cone at the pass. We trained on one match and tested on the other, in both directions. The pass bar (AUC ≥ 0.80 both ways) was set in advance, and match 1996435 was first opened for this test; 1925299 had been explored. AUC is 1 for perfect ranking and 0.5 for chance.
 
 - **The angle alone, with no fitting:** AUC 0.94 and 0.91.
 - **Tracking-only model:** 0.96 (95 % CI 0.94–0.97) and 0.94 (0.92–0.96).
