@@ -74,7 +74,7 @@ From a clone of this repository, with Python ≥ 3.11. The official data is down
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[viz]"
-ballyouman reproduce --fast   # tracking only: H3, S1-S3, figure 2
+ballyouman reproduce --fast   # tracking only (~45 min, mostly bootstrap): H3, S1-S3, figure 2
 ballyouman reproduce          # + body pose (1.3 GB): H1, H2, S4, figure 1
 ```
 
