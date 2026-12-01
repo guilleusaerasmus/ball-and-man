@@ -10,7 +10,7 @@ from pathlib import Path
 import nbformat as nbf
 
 CELLS = [
-    ("md", """# Ball-You-Man: can the defender see both the ball and his man?
+    ("md", """# Ball and Man: can the defender see both?
 
 Walkthrough of the full pipeline on the official SkillCorner open data. Every number here comes from the
 package in `src/ballyouman`. The command line `ballyouman reproduce` runs the same steps with more bootstrap

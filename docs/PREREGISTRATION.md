@@ -1,4 +1,4 @@
-# Pre-registration — Ball-You-Man
+# Pre-registration — Ball and Man
 
 Draft v0.1, written 2026-11-13 **before** any modelled outcome analysis. Will be frozen in a git commit before the H3 code is run.
 

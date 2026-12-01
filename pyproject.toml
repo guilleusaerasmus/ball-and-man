@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ballyouman"
 version = "0.1.0.dev0"
-description = "Ball-You-Man: can the defender see both the ball and his man? Split-vision geometry from tracking data, calibrated with body pose."
+description = "Ball and Man: can the defender see both? Split-vision geometry from tracking data, calibrated with body pose."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

@@ -98,7 +98,7 @@ def render_clip(row, out_gif: Path) -> None:
     plt.close(fig)
 
 
-PAGE = """<!doctype html><html lang="es"><meta charset="utf-8"><title>Validación Ball-You-Man</title>
+PAGE = """<!doctype html><html lang="es"><meta charset="utf-8"><title>Validación Ball and Man</title>
 <style>body{font-family:system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#15201b}
 .clip{border:1px solid #d6dfda;border-radius:10px;padding:12px;margin:14px 0}.clip img{max-width:100%}
 fieldset{border:0;padding:4px 0;margin:0}legend{font-weight:600}label{margin-right:14px}

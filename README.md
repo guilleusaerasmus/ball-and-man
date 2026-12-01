@@ -1,6 +1,6 @@
-# Ball-You-Man: can the defender see both the ball and his man?
+# Ball and Man: can the defender see both?
 
-Every coach shouts it: *ball and man*. Tracking data knows where every defender stands, but not what he can see. Ball-You-Man measures, from tracking alone, whether the defender responsible for a run can see both the ball and the runner. It checks this against SkillCorner body pose and says how many metres would have fixed it.
+Every coach shouts it: *ball and man*. Tracking data knows where every defender stands, but not what he can see. Ball and Man measures, from tracking alone, whether the defender responsible for a run can see both the ball and the runner. It checks this against SkillCorner body pose and says how many metres would have fixed it.
 
 ![Figure 1](outputs/fig1_split_vision.png)
 
