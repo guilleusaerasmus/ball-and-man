@@ -17,7 +17,7 @@ The amber threshold (68°) is not a guess. It is where pose says the runner leav
 
 ## Pose as the teacher
 
-SkillCorner released body pose for two matches. The head direction (ear midpoint → nose) tells us whether the runner was inside the defender's head cone at the pass. We trained on one match and tested on the other, in both directions (pre-registered). AUC is 1 for perfect ranking and 0.5 for chance.
+SkillCorner released body pose for two matches. The head direction (ear midpoint → nose) tells us whether the runner was inside the defender's head cone at the pass. We trained on one match and tested on the other, in both directions, pre-registered before match 1996435 was ever opened (1925299 had been explored). AUC is 1 for perfect ranking and 0.5 for chance.
 
 - **The angle alone, with no fitting:** AUC 0.94 and 0.91.
 - **Tracking-only model:** 0.96 (95 % CI 0.94–0.97) and 0.94 (0.92–0.96).
@@ -34,7 +34,7 @@ We asked whether a red-zone defender at the pass makes the pass more likely to b
 ![Figure 2](outputs/fig2_impact.png)
 
 - **Pre-registered result: null.** Odds ratio 0.85 (95 % CI 0.69–1.04). With 20 matches, only effects above 1.34 were detectable.
-- **Seven analysis choices** ([robustness](docs/ROBUSTNESS.md)) give odds ratios from 0.76 to 1.11: no robust effect.
+- **Seven analysis choices** ([robustness](docs/ROBUSTNESS.md)) give odds ratios from 0.76 to 1.11; only one (nearest goal-side defender, 0.76) excludes 1. No robust effect.
 - **A plausible, untested reason:** inside the circle the defender is also near the passing lane, so what he loses in sight he may win back by cutting the pass.
 
 The *measurement* is solid; the *consequence* needs more matches than the open data has.
