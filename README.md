@@ -1,19 +1,21 @@
 # Ball and Man: can the defender see both?
 
-Every coach shouts it: *ball and man*. Tracking data knows where every defender stands, but not what he can see. Ball and Man measures, from tracking alone, whether the defender responsible for a run can see both the ball and the runner. It checks this against SkillCorner body pose and says how many metres would have fixed it.
+Every coach shouts it: *ball and man*. Tracking data knows where every defender stands, but not what he can see. Ball and Man measures, from tracking alone, whether the defender responsible for a run can keep both the ball and the runner in front of him. It checks this against SkillCorner body pose and says how many metres would have fixed it.
 
-![Figure 1](outputs/fig1_split_vision.png)
+![Figure 1](outputs/fig1_hero.gif)
+
+*Fig. 1. A real run in behind. The circle joins ball and runner, coloured by the defender's zone. At the pass he is inside it; pose puts his head on the ball, the runner 101° away. A 2.5 m step goal-side keeps both in view. The receiver sets up a goal.*
 
 ## One angle, one circle
 
-The **split-vision angle** (SVA) is the angle, at the defender, between the ball and the runner. By Thales' theorem, the SVA exceeds 90° exactly when the defender stands **inside the circle whose diameter joins ball and runner** (Fig. 1A). From inside it, keeping one in view means turning the head away from the other.
+The **split-vision angle** (SVA) is the angle, at the defender, between the ball and the runner. By Thales' theorem, the SVA exceeds 90° exactly when the defender stands **inside the circle whose diameter joins ball and runner** (Fig. 1). From inside it, keeping one in view means turning the head away from the other.
 
 We split it into three zones at the pass:
 - **green**: ball and runner both in central vision;
 - **amber**: only peripherally;
-- **red**: inside the circle.
+- **red**: inside the circle. Exposed, not necessarily wrong: it is also where passing lanes get cut.
 
-The amber threshold (68°) is not a guess. It is where pose says the runner leaves a ±60° head cone half of the time (Fig. 1B).
+The amber threshold (68°) is not a guess. It is where pose says the runner leaves a ±60° head cone half of the time.
 
 ## Pose as the teacher
 
@@ -37,18 +39,18 @@ We asked whether a red-zone defender at the pass makes the pass more likely to b
 - **Seven analysis choices** ([robustness](docs/ROBUSTNESS.md)) give odds ratios from 0.76 to 1.11; only one (nearest goal-side defender, 0.76) excludes 1. No robust effect.
 - **A plausible, untested reason:** inside the circle the defender is also near the passing lane, so what he loses in sight he may win back by cutting the pass.
 
-The *measurement* is solid; the *consequence* needs more matches than the open data has.
+The *measurement* is solid; the *consequence* needs more matches than the open data has, and completion may be the wrong outcome: losing sight of a runner may matter most for which runs get found at all.
 
 ## Who is responsible? A coach's rule
 
-The nearest defender is often not the right one. Runs that attack the **last line** belong to the back-line defender whose **lane** contains the runner, the zonal logic of a back four. Runs in front of the line are man-oriented. A coach is validating this blind on 40 clips.
+The nearest defender is often not the right one. Runs that attack the **last line** belong to the back-line defender whose **lane** contains the runner, the zonal logic of a back four. Runs in front of the line are man-oriented.
 
 ## From metric to coaching
 
 For a red-zone defender, a grid search finds the **smallest move** that restores split vision while staying goal-side, keeping the mark and staying with the play. Each case gets a coaching label (Fig. 2B; overall 17 %, 19 % and 64 %):
-- **Body shape** (≤ 1 m): open up. A habit, coachable on the training ground.
+- **Body shape** (≤ 1 m): one step or an open stance. A habit, coachable on the training ground.
 - **Readjust** (1–3 m, with ≥ 1 s available): a few steps while tracking the runner.
-- **Dilemma**: no reachable spot. A structural problem, not an individual error, and the most common case.
+- **Dilemma**: no reachable spot under these constraints. A team-shape question rather than an individual error, and the most common case.
 
 ## New columns for every SkillCorner match
 
@@ -76,6 +78,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e ".[viz]"
 ballyouman reproduce --fast   # tracking only (~45 min, mostly bootstrap): H3, S1-S3, figure 2
 ballyouman reproduce          # + body pose (1.3 GB): H1, H2, S4, figure 1
+python scripts/make_hero.py outputs/fig1_hero.gif   # the animated figure 1 (body pose)
 ```
 
 `submission.ipynb` walks through the same pipeline with its outputs saved. CI runs the tests on Windows and Linux and the fast reproduction weekly.
