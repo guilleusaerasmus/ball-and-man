@@ -64,7 +64,8 @@ def _zone(sva: float) -> str:
     return "red" if sva > 90 else "amber" if sva > V_STAR_PASS else "green"
 
 
-def build_scene(match_id: int, event_id: str, fps: int) -> Scene:
+def build_scene(match_id: int, event_id: str, fps: int, pause_pass_s: float = PAUSE_PASS_S,
+                pause_end_s: float = PAUSE_END_S) -> Scene:
     tables = {m: pose_pair_table(m, method="zonal") for m in POSE_MATCH_IDS}
     r = _scene_row(tables, match_id, event_id)
     ev = load_events(match_id)
@@ -91,11 +92,11 @@ def build_scene(match_id: int, event_id: str, fps: int) -> Scene:
     while t <= f1:
         seq.append(t)
         if abs(t - f_pass) < step / 2:
-            for _ in range(int(PAUSE_PASS_S * fps)):
+            for _ in range(int(pause_pass_s * fps)):
                 pause[len(seq)] = "pass"
                 seq.append(float(f_pass))
         t += step
-    for _ in range(int(PAUSE_END_S * fps)):
+    for _ in range(int(pause_end_s * fps)):
         pause[len(seq)] = "end"
         seq.append(seq[-1])
     return Scene(frames, seq, pause, yaw, int(r.player_id), did, int(r.team_id), meta.team_of(), f_pass, f_recv,
@@ -190,7 +191,7 @@ def render(scene: Scene, out: Path, video: bool, fps: int) -> float:
         if len(trail) > 1:
             tx, ty = zip(*trail)
             dyn.append(ax.plot(tx, ty, color=ATT_C, lw=2 * k, alpha=0.45, zorder=3)[0])
-        live = t <= s.f_recv
+        live = t <= s.f_pass  # split vision is measured up to the pass; then the ball is in flight
         if not live:
             hud.set_text("")
             hud2.set_text("")
@@ -241,7 +242,7 @@ def render(scene: Scene, out: Path, video: bool, fps: int) -> float:
             banner.set_text(f"he receives, and {(s.f_shot - s.f_recv) / 10:.1f} s later his pass is scored")
         elif t > s.f_recv:
             banner.set_text("he receives in behind")
-        elif t >= s.f_pass:
+        elif t > s.f_pass:
             banner.set_text("at the pass, no defender who could intervene had both in view")
         else:
             banner.set_text("")
