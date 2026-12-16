@@ -152,7 +152,7 @@ def slide_terminal(path: Path, repo_url: str | None) -> Path:
     fig.text(0.05, 0.58, table, fontsize=10, family="monospace", color=TXT, va="top")
     footer = "MIT licence  ·  pip install -e .  ·  works with any kloppy tracking dataset"
     if repo_url:
-        footer = f"{repo_url}  ·  " + footer
+        fig.text(0.05, 0.13, repo_url, fontsize=12, family="monospace", color=GREEN_T)
     fig.text(0.05, 0.07, footer, fontsize=9.5, family="monospace", color=DIM)
     return _save(fig, path)
 
