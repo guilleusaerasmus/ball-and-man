@@ -1,4 +1,5 @@
-"""The hero run in 3D: every player's skeleton as measured by SkillCorner body pose, in the team's kit colour.
+"""The hero run in 3D: every player's body built on the joints measured by SkillCorner body pose, in the
+team's kit (shirt and socks in the shirt colour, shorts in the trim colour of the match metadata).
 
 Plays the two seconds before the pass in slow motion, freezes at the pass, then swings the camera to the
 defender and shows his head cone (+-60 degrees around the ear-midpoint -> nose direction): the ball is in it,
@@ -18,9 +19,10 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-from make_hero import BG, DIM, PITCH_LINE, TXT, ZONE_C, build_scene, match_title
+from make_hero import BG, DIM, TXT, ZONE_C, build_scene, match_title
 from matplotlib.animation import FFMpegWriter, FuncAnimation
 from matplotlib.patches import Rectangle
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from ballyouman import data
 from ballyouman.pose import tracking_to_pose_frame
@@ -28,14 +30,15 @@ from ballyouman.pose import tracking_to_pose_frame
 HERO = (1996435, "1_267")
 FPS = 30
 PHI = 60.0
-GRASS = "#13261c"
+GRASS = ("#3d8a3a", "#479a43")   # mowing stripes
+STRIPE = 5.25                     # metres per stripe
+GROUND_SPAN = 2.4                 # grass drawn this many half-windows around the centre
+LINE_WHITE = "#eef3ee"
+CONE = "#f4f8ff"
+PANEL = dict(boxstyle="round,pad=0.35", fc="#0b1410", ec="none", alpha=0.78)
 PRE_PASS_S = 2.0       # match time shown before the pass
 SLOWMO_SHARE = 0.55    # share of the clip spent playing up to the pass; the rest is the frozen pass
 MAX_ERR_CM = 25.0      # draw a joint only if SkillCorner's p90 error is below this
-BONES = [("neck", "midHip"), ("lShoulder", "rShoulder"), ("lHip", "rHip"),
-         ("lShoulder", "lElbow"), ("lElbow", "lWrist"), ("rShoulder", "rElbow"), ("rElbow", "rWrist"),
-         ("lHip", "lKnee"), ("lKnee", "lAnkle"), ("rHip", "rKnee"), ("rKnee", "rAnkle"),
-         ("lAnkle", "lBigToe"), ("rAnkle", "rBigToe")]
 _FRAME_RE = re.compile(rb'"frame":\s*(\d+)')
 
 
@@ -97,6 +100,130 @@ def _ease(x: np.ndarray | float):
     return x * x * (3 - 2 * x)
 
 
+SKIN = "#cdbfb1"   # neutral mannequin tone for every player
+BOOT = "#161616"
+LIGHT = np.array([0.35, -0.45, 0.82]) / np.linalg.norm([0.35, -0.45, 0.82])
+
+
+def _basis(axis: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    a = axis / (np.linalg.norm(axis) + 1e-9)
+    ref = np.array([0.0, 0.0, 1.0]) if abs(a[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    u = np.cross(a, ref)
+    u /= np.linalg.norm(u)
+    return u, np.cross(a, u)
+
+
+def _rings_to_faces(rings: list[np.ndarray]) -> list[np.ndarray]:
+    faces = []
+    for r0, r1 in zip(rings[:-1], rings[1:]):
+        k = len(r0)
+        for q in range(k):
+            faces.append(np.array([r0[q], r0[(q + 1) % k], r1[(q + 1) % k], r1[q]]))
+    return faces
+
+
+def _tube(p0, p1, r0: float, r1: float, k: int = 10) -> list[np.ndarray]:
+    p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+    u, v = _basis(p1 - p0)
+    t = np.linspace(0, 2 * np.pi, k, endpoint=False)
+    ring = np.outer(np.cos(t), u) + np.outer(np.sin(t), v)
+    return _rings_to_faces([p0 + r0 * ring, p1 + r1 * ring])
+
+
+def _sphere(c, r: float, k: int = 10, m: int = 7, squash: float = 1.0) -> list[np.ndarray]:
+    c = np.asarray(c, float)
+    th = np.linspace(0, np.pi, m)
+    ph = np.linspace(0, 2 * np.pi, k, endpoint=False)
+    rings = [c + r * np.column_stack([np.sin(a) * np.cos(ph), np.sin(a) * np.sin(ph),
+                                      np.full(k, squash * np.cos(a))]) for a in th]
+    return _rings_to_faces(rings)
+
+
+def body_faces(j: dict, shirt: str, shorts: str) -> list[tuple[np.ndarray, str]]:
+    """A solid body on the measured joints: torso loft, tapered limbs, rounded joints, head, boots."""
+    out: list[tuple[np.ndarray, str]] = []
+
+    def add(faces, col):
+        out.extend((f, col) for f in faces)
+
+    def has(*names):
+        return all(n in j for n in names)
+
+    P = {k: np.asarray(v, float) for k, v in j.items()}
+    if has("lShoulder", "rShoulder", "lHip", "rHip"):
+        sh_c, hip_c = (P["lShoulder"] + P["rShoulder"]) / 2, (P["lHip"] + P["rHip"]) / 2
+        sh_w = max(0.14, np.linalg.norm(P["lShoulder"] - P["rShoulder"]) / 2)
+        hip_w = max(0.11, np.linalg.norm(P["lHip"] - P["rHip"]) / 2)
+        sh_ax = (P["lShoulder"] - P["rShoulder"]) / (2 * sh_w)
+        hip_ax = (P["lHip"] - P["rHip"]) / (2 * hip_w)
+        up = sh_c - hip_c
+        levels = [(-0.12, hip_w + 0.05, 0.10, shorts), (0.0, hip_w + 0.05, 0.11, shorts),
+                  (0.12, hip_w + 0.03, 0.105, shirt), (0.55, hip_w + 0.02, 0.10, shirt),
+                  (0.85, sh_w + 0.02, 0.11, shirt), (1.0, sh_w - 0.02, 0.09, shirt)]
+        t = np.linspace(0, 2 * np.pi, 12, endpoint=False)
+        rings, cols = [], []
+        for f, half_w, half_d, col in levels:
+            centre = hip_c + f * up
+            wa = (1 - min(1, max(0, f))) * hip_ax + min(1, max(0, f)) * sh_ax
+            wa /= np.linalg.norm(wa)
+            da = np.cross(up / np.linalg.norm(up), wa)
+            da /= np.linalg.norm(da)
+            rings.append(centre + np.outer(np.cos(t) * half_w, wa) + np.outer(np.sin(t) * half_d, da))
+            cols.append(col)
+        for q, (r0, r1) in enumerate(zip(rings[:-1], rings[1:])):
+            add(_rings_to_faces([r0, r1]), cols[q + 1] if q else cols[0])
+        add([rings[-1]], shirt)
+        for side in "lr":
+            add(_sphere(P[f"{side}Shoulder"], 0.065), shirt)
+    elif has("neck", "midHip"):
+        add(_tube(P["midHip"], P["neck"], 0.14, 0.16), shirt)
+    for side in "lr":
+        sh, el, wr = f"{side}Shoulder", f"{side}Elbow", f"{side}Wrist"
+        hp, kn, an, toe = f"{side}Hip", f"{side}Knee", f"{side}Ankle", f"{side}BigToe"
+        if has(sh, el):
+            mid = P[sh] + 0.55 * (P[el] - P[sh])
+            add(_tube(P[sh], mid, 0.058, 0.052), shirt)          # short sleeve
+            add(_tube(mid, P[el], 0.046, 0.042), SKIN)
+            add(_sphere(P[el], 0.042, 8, 5), SKIN)
+        if has(el, wr):
+            add(_tube(P[el], P[wr], 0.041, 0.032), SKIN)
+            add(_sphere(P[wr], 0.042, 8, 5), SKIN)
+        if has(hp, kn):
+            mid = P[hp] + 0.45 * (P[kn] - P[hp])
+            add(_tube(P[hp], mid, 0.088, 0.078), shorts)         # shorts
+            add(_tube(mid, P[kn], 0.07, 0.058), SKIN)
+            add(_sphere(P[kn], 0.058, 8, 5), SKIN)
+        if has(kn, an):
+            mid = P[kn] + 0.25 * (P[an] - P[kn])
+            add(_tube(P[kn], mid, 0.058, 0.056), SKIN)
+            add(_tube(mid, P[an], 0.056, 0.038), shirt)          # socks
+        if has(an):
+            tip = P[toe] if toe in P else P[an] + np.array([0.0, 0.0, -0.05])
+            heel = P[an] - 0.35 * (tip - P[an])
+            add(_tube(heel, tip, 0.045, 0.035, 8), BOOT)
+            add(_sphere(heel, 0.045, 8, 5), BOOT)
+    head = _head(j)
+    if head is not None:
+        if "neck" in P:
+            add(_tube(P["neck"], head - np.array([0, 0, 0.06]), 0.05, 0.048, 8), SKIN)
+        add(_sphere(head, 0.105, 12, 9, squash=1.15), SKIN)
+    return out
+
+
+def _shade(faces: list[tuple[np.ndarray, str]], alpha: float) -> tuple[list[np.ndarray], np.ndarray]:
+    from matplotlib.colors import to_rgb
+    verts = [f for f, _ in faces]
+    cols = np.empty((len(faces), 4))
+    for q, (f, col) in enumerate(faces):
+        nrm = np.cross(f[1] - f[0], f[2] - f[0])
+        nn = np.linalg.norm(nrm)
+        lam = abs(float(nrm @ LIGHT)) / nn if nn > 1e-12 else 0.5
+        k = 0.42 + 0.58 * lam
+        cols[q, :3] = np.clip(np.array(to_rgb(col)) * k, 0, 1)
+        cols[q, 3] = alpha
+    return verts, cols
+
+
 def render(out: Path, seconds: float = 12.0, still_dir: Path | None = None, video: bool = True) -> Path:
     s = build_scene(*HERO, fps=10, pause_pass_s=0.0, pause_end_s=0.0)
     meta = s.meta
@@ -147,16 +274,16 @@ def render(out: Path, seconds: float = 12.0, still_dir: Path | None = None, vide
     fig = plt.figure(figsize=(12.8, 7.2), dpi=150, facecolor=BG)
     ax = fig.add_axes((-0.08, -0.12, 1.16, 1.24), projection="3d")
     ax.set_facecolor(BG)
-    fig.text(0.035, 0.93, "Tracking knows where he stands. Not what he can see.", fontsize=24, weight="bold",
+    fig.text(0.035, 0.93, "Tracking knows where he stands. Not what he can see.", fontsize=24, weight="bold", bbox=PANEL,
              color=TXT, va="top")
-    fig.text(0.035, 0.875, f"{score}  ·  A-League 2024/25  ·  every player's skeleton from SkillCorner body pose",
-             fontsize=13, color=DIM, va="top")
+    fig.text(0.035, 0.875, f"{score}  ·  A-League 2024/25  ·  every player's pose measured by SkillCorner body pose",
+             fontsize=13, color=TXT, va="top", bbox=PANEL)
     for k, (team, role) in enumerate(((s.att_team, "attacking"), (def_team, "defending"))):
         fig.patches.append(Rectangle((0.035, 0.115 - k * 0.045), 0.014, 0.025, transform=fig.transFigure,
                                          fc=kit[team]["jersey_color"], ec="none"))
-        fig.text(0.056, 0.127 - k * 0.045, f"{names[team]} ({role})", fontsize=13, color=TXT, va="center")
-    stage = fig.text(0.965, 0.115, "", fontsize=16, color=TXT, ha="right", va="center", weight="bold")
-    stage2 = fig.text(0.965, 0.07, "", fontsize=14, color=DIM, ha="right", va="center")
+        fig.text(0.056, 0.127 - k * 0.045, f"{names[team]} ({role})", fontsize=13, color=TXT, va="center", bbox=PANEL)
+    stage = fig.text(0.965, 0.115, "", fontsize=16, color=TXT, ha="right", va="center", weight="bold", bbox=PANEL)
+    stage2 = fig.text(0.965, 0.06, "", fontsize=14, color=TXT, ha="right", va="center", bbox=PANEL)
 
     def draw(i: int):
         ax.cla()
@@ -184,13 +311,19 @@ def render(out: Path, seconds: float = 12.0, still_dir: Path | None = None, vide
             pts[~inside(pts[:, 0], pts[:, 1])] = np.nan
             return pts
 
-        gx, gy = np.meshgrid([x0, x1], [y0, y1])
-        ax.plot_surface(gx, gy, np.zeros_like(gx), color=GRASS, shade=False, lw=0, zorder=0)
+        # broadcast-style grass: mowing stripes running out to the edges of the picture
+        e = max(GROUND_SPAN * h, 45.0)
+        ex0, ex1, ey0, ey1 = c[0] - e, c[0] + e, c[1] - e, c[1] + e
+        for k0 in np.arange(np.floor(ex0 / STRIPE) * STRIPE, ex1, STRIPE):
+            xa, xb = max(k0, ex0), min(k0 + STRIPE, ex1)
+            gx, gy = np.meshgrid([xa, xb], [ey0, ey1])
+            ax.plot_surface(gx, gy, np.zeros_like(gx), color=GRASS[int(round(k0 / STRIPE)) % 2], shade=False,
+                            lw=0, zorder=0)
         for ln in lines:
-            m = inside(ln[:, 0], ln[:, 1])
+            m = (ln[:, 0] >= ex0) & (ln[:, 0] <= ex1) & (ln[:, 1] >= ey0) & (ln[:, 1] <= ey1)
             if m.any():
                 xs, ys = np.where(m, ln[:, 0], np.nan), np.where(m, ln[:, 1], np.nan)
-                ax.plot(xs, ys, np.full(len(xs), 0.01), color=PITCH_LINE, lw=1.8, zorder=1)
+                ax.plot(xs, ys, np.full(len(xs), 0.01), color=LINE_WHITE, lw=2.2, zorder=1)
         fr = at(int(pf_of[i]))
         frozen = i >= n_play
         if frozen:  # head cone on the grass and the two sight lines, fading in
@@ -199,11 +332,11 @@ def render(out: Path, seconds: float = 12.0, still_dir: Path | None = None, vide
             th = np.radians(np.linspace(yaw - PHI, yaw + PHI, 50))
             cx = np.concatenate([[dpos[0]], dpos[0] + r * np.cos(th), [dpos[0]]])
             cy = np.concatenate([[dpos[1]], dpos[1] + r * np.sin(th), [dpos[1]]])
-            ax.plot_trisurf(cx[:-1], cy[:-1], np.full(len(cx) - 1, 0.02), color=ZONE_C["green"],
-                            alpha=0.18 * a, lw=0, shade=False, zorder=2)
-            ax.plot(cx, cy, np.full(len(cx), 0.03), color=ZONE_C["green"], lw=1.6, alpha=0.85 * a, zorder=3)
+            ax.plot_trisurf(cx[:-1], cy[:-1], np.full(len(cx) - 1, 0.02), color=CONE,
+                            alpha=0.28 * a, lw=0, shade=False, zorder=2)
+            ax.plot(cx, cy, np.full(len(cx), 0.03), color=CONE, lw=2.0, alpha=0.9 * a, zorder=3)
             head = _head(dj)
-            for tgt, col in ((np.array([*ball_pass, 0.11]), ZONE_C["green"]), (np.array(rj["neck"]), ZONE_C["red"])):
+            for tgt, col in ((np.array([*ball_pass, 0.11]), CONE), (np.array(rj["neck"]), ZONE_C["red"])):
                 ax.plot(*clipped(head, tgt).T, color=col, lw=2.6, ls=(0, (5, 3)), alpha=a, zorder=6)
             if a >= 1:
                 stage.set_text("At the pass: the ball is inside his head cone, the runner is not")
@@ -214,46 +347,47 @@ def render(out: Path, seconds: float = 12.0, still_dir: Path | None = None, vide
         else:
             stage.set_text(f"{(pf_of[i] - pf_pass) / 25:+.1f} s to the pass  ·  slow motion")
             stage2.set_text("")
+        polys, colors, labels = [], [], []
         for pid, j in fr["players"].items():
             team = s.team_of.get(pid)
             if team not in kit:
                 continue
             anchor = np.array(j.get("midHip", next(iter(j.values()))))
-            if not inside(anchor[0], anchor[1]):
+            if not (ex0 + 2 <= anchor[0] <= ex1 - 2 and ey0 + 2 <= anchor[1] <= ey1 - 2):
                 continue
             key = pid in (s.did, s.rid)
-            # nearer the camera -> drawn later (zorder 4..5)
-            zo = 4 + 0.5 * (1 + np.tanh(((anchor[0] - c[0]) * np.cos(np.radians(az)) + (anchor[1] - c[1]) * np.sin(np.radians(az))) / h))
-            col = kit[team]["jersey_color"]
-            lw = 4.2 if key else 2.6
-            alpha = 1.0 if key or not frozen else 0.45
-            for a_, b_ in BONES:
-                if a_ in j and b_ in j:
-                    ax.plot(*np.column_stack([j[a_], j[b_]]), color=col, lw=lw, alpha=alpha,
-                            solid_capstyle="round", zorder=zo)
+            alpha = 1.0 if key or not frozen else 0.5
+            v, cl = _shade(body_faces(j, kit[team]["jersey_color"], kit[team]["number_color"]), alpha)
+            polys.extend(v)
+            colors.append(cl)
             hd = _head(j)
-            if hd is not None:
-                if "neck" in j:
-                    ax.plot(*np.column_stack([j["neck"], hd]), color=col, lw=lw, alpha=alpha, zorder=zo)
-                ax.scatter(*hd, s=110 if key else 55, color=col, edgecolors=kit[team]["number_color"],
-                           linewidths=1.2, alpha=alpha, depthshade=False, zorder=zo + 0.01)
             if key and hd is not None:
-                label = "runner" if pid == s.rid else "defender"
-                lift = 0.3 if pid == s.did else 0.7
-                ax.text(hd[0], hd[1], hd[2] + lift, label, color=TXT, fontsize=15, weight="bold", ha="center", zorder=8)
-        if fr["ball"] is not None and inside(fr["ball"][0], fr["ball"][1]):
+                labels.append((hd, "runner" if pid == s.rid else "defender", pid == s.did))
+        if polys:
+            ax.add_collection3d(Poly3DCollection(polys, facecolors=np.vstack(colors), edgecolors="none",
+                                                 linewidths=0, zsort="average", zorder=4))
+        for hd, label, is_def in labels:
+            ax.text(hd[0], hd[1], hd[2] + (0.35 if is_def else 0.75), label, color=TXT, fontsize=15,
+                    weight="bold", ha="center", zorder=8, bbox=PANEL)
+        if fr["ball"] is not None and ex0 <= fr["ball"][0] <= ex1 and ey0 <= fr["ball"][1] <= ey1:
             ax.scatter(*fr["ball"], s=70, color="white", edgecolors="#111", depthshade=False, zorder=7)
             ax.plot([fr["ball"][0]] * 2, [fr["ball"][1]] * 2, [0, fr["ball"][2]], color=DIM, lw=0.8, zorder=7)
+
+    def draw_unclipped(i: int):
+        draw(i)
+        for art in ax.get_children():  # let the grass run to the edges of the picture
+            if hasattr(art, "set_clip_on"):
+                art.set_clip_on(False)
 
     if still_dir:
         still_dir.mkdir(parents=True, exist_ok=True)
         for i in (0, n_play // 2, n_play, n - 1):
-            draw(i)
+            draw_unclipped(i)
             fig.savefig(still_dir / f"pose3d_{i:03d}.png", dpi=75, facecolor=BG)
     if not video:
         plt.close(fig)
         return out
-    anim = FuncAnimation(fig, draw, frames=n, blit=False)
+    anim = FuncAnimation(fig, draw_unclipped, frames=n, blit=False)
     anim.save(str(out), writer=FFMpegWriter(fps=FPS, codec="libx264", extra_args=["-pix_fmt", "yuv420p"]),
               dpi=150, savefig_kwargs={"facecolor": BG})
     plt.close(fig)
