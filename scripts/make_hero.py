@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from matplotlib.animation import FFMpegWriter, FuncAnimation, PillowWriter
 from matplotlib.patches import Circle, FancyArrowPatch, Wedge
 from mplsoccer import Pitch
 
+from ballyouman import data
 from ballyouman.data import POSE_MATCH_IDS
 from ballyouman.figures import PHI, _scene_row
 from ballyouman.geometry import split_vision_angle
@@ -58,6 +60,13 @@ class Scene:
     fix: tuple[float, float, float]
     head_runner: float
     meta: object
+
+
+def match_title(match_id: int) -> str:
+    """"Home score–score Away" with the teams' short names, from the official match metadata."""
+    m = json.loads(data.match_file(match_id, "match").read_text(encoding="utf-8"))
+    return (f"{m['home_team']['short_name']} {m['home_team_score']}–{m['away_team_score']} "
+            f"{m['away_team']['short_name']}")
 
 
 def _zone(sva: float) -> str:
@@ -168,7 +177,8 @@ def render(scene: Scene, out: Path, video: bool, fps: int) -> float:
     banner = ax.text(0.5, 0.06, "", transform=ax.transAxes, fontsize=15 * k, weight="bold", color=TXT,
                      ha="center", va="bottom", zorder=20,
                      bbox=dict(boxstyle="round,pad=0.45", fc=BG, ec="none", alpha=0.85))
-    ax.text(0.985, 0.025, "SkillCorner tracking + body pose · A-League 2024/25", transform=ax.transAxes,
+    ax.text(0.985, 0.025, f"{match_title(s.meta.match_id)} · A-League 2024/25 · SkillCorner tracking + body pose",
+            transform=ax.transAxes,
             fontsize=7.5 * k, color=DIM, ha="right", va="bottom", zorder=20)
     dyn: list = []
     trail: list[tuple[float, float]] = []

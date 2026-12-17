@@ -4,7 +4,8 @@ Everything on screen is generated from the official SkillCorner data and this re
 one labelled geometry diagram; no broadcast footage. The segments follow the voice-over in GUION_VIDEO.md:
 
   hero        a real goal-bound run with split vision measured live (scripts/make_hero.py)
-  title       the question: tracking knows where a defender stands, not what he can see
+  pose3d      the same run in 3D: every skeleton from SkillCorner body pose in its kit colour, then the
+              defender's head cone at the pass (scripts/make_pose3d.py)
   thales      the geometry: a defender walks into the circle on ball and runner, the angle passes 90 degrees
   zones       green / amber / red on the angle scale, and how the 1,673 threat runs split at the pass
   responsible who owns the runner: lane rule on the last line, man rule in front of it (labelled diagram)
@@ -36,6 +37,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from make_hero import BG, DIM, TXT, ZONE_C, build_scene, render
+from make_pose3d import render as render_pose3d_clip
 from matplotlib.animation import FFMpegWriter, FuncAnimation
 from matplotlib.patches import Arc, Circle, Rectangle
 
@@ -57,7 +59,7 @@ GREEN_T = "#7fd19b"
 # reveal = (direction, region as fractions x0, y0 from the top-left, start s, duration s) or None
 TIMELINE = (
     ("hero", None, None),
-    ("title", 11.5, ("down", 0.0, 0.55, 1.2, 2.5)),
+    ("pose3d", None, None),
     ("thales", None, None),
     ("zones", 16.5, ("right", 0.0, 0.3, 0.8, 6.0)),
     ("responsible", 14.5, ("down", 0.0, 0.2, 0.5, 6.0)),
@@ -105,18 +107,6 @@ def _save(fig, path: Path) -> Path:
     fig.savefig(path, dpi=DPI, facecolor=BG)
     plt.close(fig)
     return path
-
-
-def slide_title(path: Path) -> Path:
-    h3 = _json("h3.json")
-    fig = plt.figure(figsize=SLIDE_IN, dpi=DPI, facecolor=BG)
-    fig.text(0.05, 0.80, "Ball and Man", fontsize=34, weight="bold", color=TXT, va="top")
-    fig.text(0.05, 0.60, "can the defender see both?", fontsize=20, color=ZONE_C["red"], va="top")
-    fig.text(0.05, 0.42, "Tracking knows where every defender stands.", fontsize=13, color=TXT, va="top")
-    fig.text(0.05, 0.34, "Not what he can see.", fontsize=13, color=TXT, weight="bold", va="top")
-    fig.text(0.05, 0.12, f"SkillCorner open data  ·  A-League 2024/25  ·  {h3['n_matches']} matches  ·  "
-             f"{h3['n']:,} threat runs  ·  body pose on 2 matches", fontsize=9, color=DIM)
-    return _save(fig, path)
 
 
 def slide_zones(path: Path) -> Path:
@@ -414,6 +404,10 @@ def render_thales(path: Path, seconds: float = 13.0) -> Path:
     return path
 
 
+def render_pose3d(path: Path) -> Path:
+    return render_pose3d_clip(path, seconds=12.0)
+
+
 def render_hero(path: Path) -> Path:
     scene = build_scene(1996435, "1_267", FPS, pause_pass_s=4.0, pause_end_s=2.6)
     render(scene, path, video=True, fps=FPS)
@@ -479,7 +473,7 @@ def main() -> None:
         work = Path(args.keep) if args.keep else Path(tmp)
         work.mkdir(parents=True, exist_ok=True)
         makers = {
-            "hero": render_hero, "title": slide_title, "thales": render_thales, "zones": slide_zones,
+            "hero": render_hero, "pose3d": render_pose3d, "thales": render_thales, "zones": slide_zones,
             "responsible": slide_responsible, "pose": slide_pose, "curve": slide_curve,
             "categories": slide_categories, "unwatched": render_unwatched, "forest": slide_forest,
             "terminal": lambda p: slide_terminal(p, args.repo_url),
